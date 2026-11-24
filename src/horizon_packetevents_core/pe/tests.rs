@@ -1474,3 +1474,13 @@ fn raw_particle_and_entity_helpers_read_their_ids() {
     assert_eq!(e.as_varint(), Some(5));
     assert_eq!(e.as_byte(), None);
 }
+
+#[test]
+fn entity_movement_wrappers_round_trip() {
+    round_trip(DestroyEntities { entity_ids: vec![1, 300, 70000] });
+    round_trip(EntityHeadLook { entity_id: 5, head_yaw: -64 });
+    round_trip(EntityRelativeMove { entity_id: 5, delta: [4096, -1, 7], on_ground: true });
+    round_trip(EntityRelativeMoveAndRotation { entity_id: 5, delta: [1, 2, 3], yaw: 9, pitch: -9, on_ground: false });
+    round_trip(EntityRotation { entity_id: 5, yaw: 1, pitch: 2, on_ground: true });
+    round_trip(EntityEquipment { entity_id: 3, slots: vec![(0, RawItem::empty()), (5, RawItem::empty())] });
+}

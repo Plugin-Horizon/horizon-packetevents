@@ -105,3 +105,5 @@ is set at the login and kept right after it.
 ## Licence and credits
 
 GPL-3.0-or-later. See LICENSE and NOTICE. Modifications for Horizon are by LionSpacer.
+
+(rec100 2026-11-24: item list in audit/rec100/packetevents.md; wrappers added for destroy entities, equipment, head look, relative moves, rotation, velocity. Not compiled yet, build queued.)

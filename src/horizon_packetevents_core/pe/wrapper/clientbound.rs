@@ -1238,3 +1238,194 @@ impl Wrapper for ResourcePackRemove {
         write_opt(w, &self.uuid, |w, u| w.uuid(*u));
     }
 }
+
+/// Entities are removed (`RemoveEntities`; packetevents `WrapperPlayServerDestroyEntities`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DestroyEntities {
+    pub entity_ids: Vec<i32>,
+}
+
+impl Wrapper for DestroyEntities {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::DESTROY_ENTITIES);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        let n = r.count(65536)?;
+        let mut entity_ids = Vec::with_capacity(n);
+        for _ in 0..n {
+            entity_ids.push(r.varint()?);
+        }
+        Ok(DestroyEntities { entity_ids })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_ids.len() as i32);
+        for id in &self.entity_ids {
+            w.varint(*id);
+        }
+    }
+}
+
+/// An entity's head turns (`RotateHead`; `WrapperPlayServerEntityHeadLook`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntityHeadLook {
+    pub entity_id: i32,
+    /// 1/256 of a turn.
+    pub head_yaw: i8,
+}
+
+impl Wrapper for EntityHeadLook {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_HEAD_LOOK);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        Ok(EntityHeadLook { entity_id: r.varint()?, head_yaw: r.i8()? })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        w.i8(self.head_yaw);
+    }
+}
+
+/// An entity moved a little (`MoveEntityPos`; `WrapperPlayServerEntityRelativeMove`). Deltas are 1/4096 block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntityRelativeMove {
+    pub entity_id: i32,
+    pub delta: [i16; 3],
+    pub on_ground: bool,
+}
+
+impl Wrapper for EntityRelativeMove {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_RELATIVE_MOVE);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        Ok(EntityRelativeMove {
+            entity_id: r.varint()?,
+            delta: [r.i16()?, r.i16()?, r.i16()?],
+            on_ground: r.bool()?,
+        })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        for d in self.delta {
+            w.i16(d);
+        }
+        w.bool(self.on_ground);
+    }
+}
+
+/// Moved and turned (`MoveEntityPosRot`; `WrapperPlayServerEntityRelativeMoveAndRotation`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntityRelativeMoveAndRotation {
+    pub entity_id: i32,
+    pub delta: [i16; 3],
+    pub yaw: i8,
+    pub pitch: i8,
+    pub on_ground: bool,
+}
+
+impl Wrapper for EntityRelativeMoveAndRotation {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_RELATIVE_MOVE_AND_ROTATION);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        Ok(EntityRelativeMoveAndRotation {
+            entity_id: r.varint()?,
+            delta: [r.i16()?, r.i16()?, r.i16()?],
+            yaw: r.i8()?,
+            pitch: r.i8()?,
+            on_ground: r.bool()?,
+        })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        for d in self.delta {
+            w.i16(d);
+        }
+        w.i8(self.yaw);
+        w.i8(self.pitch);
+        w.bool(self.on_ground);
+    }
+}
+
+/// Turned (`MoveEntityRot`; `WrapperPlayServerEntityRotation`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntityRotation {
+    pub entity_id: i32,
+    pub yaw: i8,
+    pub pitch: i8,
+    pub on_ground: bool,
+}
+
+impl Wrapper for EntityRotation {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_ROTATION);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        Ok(EntityRotation {
+            entity_id: r.varint()?,
+            yaw: r.i8()?,
+            pitch: r.i8()?,
+            on_ground: r.bool()?,
+        })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        w.i8(self.yaw);
+        w.i8(self.pitch);
+        w.bool(self.on_ground);
+    }
+}
+
+/// Velocity (`SetEntityMotion`; `WrapperPlayServerEntityVelocity`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityVelocity {
+    pub entity_id: i32,
+    pub velocity: [f64; 3],
+}
+
+impl Wrapper for EntityVelocity {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_VELOCITY);
+
+    fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
+        Ok(EntityVelocity { entity_id: r.varint()?, velocity: r.lp_vec3()? })
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        w.lp_vec3(self.velocity);
+    }
+}
+
+/// Worn and held items (`SetEquipment`; `WrapperPlayServerEntityEquipment`). Slot ids: 0 main hand,
+/// 1 off hand, 2 feet, 3 legs, 4 chest, 5 head, 6 body, 7 saddle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityEquipment {
+    pub entity_id: i32,
+    pub slots: Vec<(u8, RawItem)>,
+}
+
+impl Wrapper for EntityEquipment {
+    const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_EQUIPMENT);
+
+    fn read_fields(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
+        let entity_id = r.varint()?;
+        let mut slots = Vec::new();
+        loop {
+            let b = r.u8()?;
+            slots.push((b & 0x7F, read_item(r, reg)?));
+            if b & 0x80 == 0 {
+                return Ok(EntityEquipment { entity_id, slots });
+            }
+        }
+    }
+
+    fn write_fields(&self, w: &mut Writer) {
+        w.varint(self.entity_id);
+        for (i, (slot, item)) in self.slots.iter().enumerate() {
+            let more = if i + 1 < self.slots.len() { 0x80 } else { 0 };
+            w.u8(slot | more);
+            w.raw(&item.0);
+        }
+    }
+}
