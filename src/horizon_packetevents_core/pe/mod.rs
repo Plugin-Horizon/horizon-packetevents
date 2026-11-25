@@ -13,7 +13,7 @@ pub mod wrapper;
 mod tests;
 
 pub use codec::{BasicRegistry, Error, Reader, Registry, Result, Writer};
-pub use event::{PacketEvent, PacketListener, Priority, User};
+pub use event::{ClientVersion, ServerVersion, PacketEvent, PacketListener, Priority, User};
 pub use manager::{ListenerId, Outcome, PacketEvents, PacketEventsSettings};
 pub use nbt::Tag;
 pub use packet_type::{ConnectionState, PacketType};

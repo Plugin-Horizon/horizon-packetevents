@@ -172,3 +172,29 @@ pub trait PacketListener: Send + Sync {
     /// A user left (`UserDisconnectEvent`).
     fn on_user_disconnect(&self, _user: &User) {}
 }
+
+/// packetevents' `ClientVersion`, by the protocol number the client's handshake sent. The names of
+/// releases are not tabled: compare numbers (`is_newer_than_or_equal`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ClientVersion(pub i32);
+
+impl ClientVersion {
+    pub fn protocol_version(self) -> i32 {
+        self.0
+    }
+    pub fn is_newer_than(self, other: ClientVersion) -> bool {
+        self.0 > other.0
+    }
+    pub fn is_newer_than_or_equal_to(self, other: ClientVersion) -> bool {
+        self.0 >= other.0
+    }
+    pub fn is_older_than(self, other: ClientVersion) -> bool {
+        self.0 < other.0
+    }
+    pub fn is_older_than_or_equal_to(self, other: ClientVersion) -> bool {
+        self.0 <= other.0
+    }
+}
+
+/// packetevents' `ServerVersion`: the protocol number the server speaks (the newest a client may have).
+pub type ServerVersion = ClientVersion;

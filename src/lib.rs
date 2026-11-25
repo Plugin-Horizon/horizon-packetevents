@@ -79,20 +79,10 @@ impl Mod {
         }
     }
 
-    /// A plugin channel message from a player, as the serverbound hook hands it over. Returns the
-    /// outcome: `Cancelled` when a listener dropped it. A changed body cannot be applied (the hook
-    /// has no rewrite), so `Changed` is treated as `Unchanged` by the caller.
-        fn dispatch_plugin_message(&self, uuid: u128, channel: &str, data: &[u8]) -> Outcome {
-        let body = PluginMessage {
-            channel: channel.to_owned(),
-            data: data.to_vec(),
-        }
-        .to_body();
-        packet_events().dispatch_receive(
-            &self.user(uuid),
-            PacketType::PlayClient(PlayClient::PLUGIN_MESSAGE),
-            &body,
-        )
+    /// A packet a player's client sent, as the serverbound hook hands it over (the body is the
+    /// bytes after the id). `Changed` carries the rewritten body.
+    fn dispatch_client_packet(&self, uuid: u128, packet: PlayClient, body: &[u8]) -> Outcome {
+        packet_events().dispatch_receive(&self.user(uuid), PacketType::PlayClient(packet), body)
     }
 }
 
@@ -167,7 +157,7 @@ impl Hooks for Mod {
         let Some(packet) = client_packet_for(event.packet.id.path()) else {
             return Flow::Continue;
         };
-        match self.dispatch_client_packet(event.player, packet, event.body) {
+        match self.dispatch_client_packet(event.player, packet, &event.body[..]) {
             Outcome::Cancelled => Flow::Cancel,
             Outcome::Changed(body) => {
                 *event.body = body;
@@ -183,7 +173,7 @@ impl Hooks for Mod {
         _host: &mut dyn ServerHost,
         event: &mut ServerPacketEvent<'_>,
     ) -> Flow {
-        match self.dispatch_server_packet(event.player, event.packet_id, event.body) {
+        match self.dispatch_server_packet(event.player, event.packet_id, &event.body[..]) {
             SendAction::Keep => Flow::Continue,
             SendAction::Cancel => Flow::Cancel,
             SendAction::Replace(_, body) => {
@@ -233,4 +223,10 @@ pub fn split_frame(frame: &[u8]) -> Option<(i32, &[u8])> {
         }
     }
     None
+}
+
+/// The protocol number of a player's client (`ClientVersion`), None for a fake or unknown player.
+pub fn client_version(host: &dyn ServerHost, uuid: u128) -> Option<crate::horizon_packetevents_core::pe::ClientVersion> {
+    let player = host.players().server_players().into_iter().find(|p| p.uuid() == uuid)?;
+    host.players().player_protocol_version(player).map(crate::horizon_packetevents_core::pe::ClientVersion)
 }
