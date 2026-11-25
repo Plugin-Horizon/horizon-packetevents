@@ -230,7 +230,7 @@ class Gen:
             raise ValueError(c)
         name = m.group(1); args = []
         if m.group(2):
-            args = [CONSTS.get(a, a) for a in split_top(m.group(2).replace('@@', '=>'))]
+            args = [CONSTS.get(a.split('::')[-1], a) for a in split_top(m.group(2).replace('@@', '=>'))]
         return name, args
 
     def codec(self, c):
