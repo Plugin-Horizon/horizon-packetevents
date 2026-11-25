@@ -1640,3 +1640,62 @@ fn a_hand_built_packet_of_every_state_round_trips() {
     w.varint(2);
     body_round_trip::<hc::Handshake>(&w.data);
 }
+
+#[test]
+fn typed_entity_data_round_trips_through_the_metadata_packet() {
+    use super::entity_data::*;
+    use super::event::ClientVersion;
+    struct P;
+    impl EntityMetadataProvider for P {
+        fn entity_data(&self, _v: ClientVersion) -> Vec<EntityData> {
+            vec![
+                EntityData::new(0, EntityDataTypes::BYTE, EntityDataValue::Byte(0x20)),
+                EntityData::new(3, EntityDataTypes::STRING, EntityDataValue::Str("abc".into())),
+                EntityData::new(5, EntityDataTypes::OPTIONAL_BLOCK_POSITION, EntityDataValue::OptionalBlockPos(Some([1, 64, -3]))),
+                EntityData::new(6, EntityDataTypes::VECTOR3F, EntityDataValue::Vec3([1.0, 2.0, 3.0])),
+                EntityData::new(7, EntityDataTypes::ENTITY_POSE, EntityDataValue::Int(2)),
+            ]
+        }
+    }
+    let m = EntityMetadata::from_provider(9, &P, ClientVersion(0));
+    let body = m.to_body();
+    let back = EntityMetadata::from_body(&body, &BasicRegistry).unwrap();
+    assert_eq!(back, m);
+    assert_eq!(back.typed(), P.entity_data(ClientVersion(0)));
+    assert_eq!(EntityDataTypes::by_id(8), Some(EntityDataTypes::BOOLEAN));
+    let raw = EntityData::from_entry(&EntityDataEntry { index: 1, serializer: 50, value: vec![1, 2] });
+    assert_eq!(raw.value, EntityDataValue::Raw(vec![1, 2]));
+}
+
+#[test]
+fn vector3d_arithmetic() {
+    use super::vector::Vector3d;
+    let a = Vector3d::new(3.0, 4.0, 0.0);
+    assert_eq!(a.length(), 5.0);
+    assert_eq!(a.normalize(), Vector3d::new(0.6, 0.8, 0.0));
+    assert_eq!(a.add(Vector3d::new(1.0, 1.0, 1.0)).subtract(Vector3d::new(1.0, 1.0, 1.0)), a);
+    assert_eq!(Vector3d::zero().normalize(), Vector3d::ZERO);
+    assert_eq!(a.distance(Vector3d::ZERO), 5.0);
+    let mut w = Writer::new();
+    a.write(&mut w);
+    assert_eq!(Vector3d::read(&mut Reader::new(&w.data)).unwrap(), a);
+}
+
+#[test]
+fn spigot_builder_lifecycle_and_global_api() {
+    use super::api::*;
+    use super::manager::PacketEventsSettings;
+    let settings = PacketEventsSettings::default().check_for_updates(false).debug(true);
+    let api = SpigotPacketEventsBuilder::build_with_settings("HuskSync", settings);
+    assert_eq!(api.plugin_name(), "HuskSync");
+    assert!(!api.settings().check_for_updates && api.settings().debug);
+    assert!(!api.is_loaded());
+    api.load();
+    assert!(api.is_loaded() && !api.is_initialized());
+    api.init();
+    assert!(api.is_initialized());
+    api.terminate();
+    assert!(api.is_terminated() && !api.is_initialized());
+    set_api(api.clone());
+    assert_eq!(get_api().unwrap().plugin_name(), "HuskSync");
+}
