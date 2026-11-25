@@ -1672,7 +1672,8 @@ fn vector3d_arithmetic() {
     use super::vector::Vector3d;
     let a = Vector3d::new(3.0, 4.0, 0.0);
     assert_eq!(a.length(), 5.0);
-    assert_eq!(a.normalize(), Vector3d::new(0.6, 0.8, 0.0));
+    let n = a.normalize();
+    assert!((n.x - 0.6).abs() < 1e-12 && (n.y - 0.8).abs() < 1e-12 && n.z == 0.0);
     assert_eq!(a.add(Vector3d::new(1.0, 1.0, 1.0)).subtract(Vector3d::new(1.0, 1.0, 1.0)), a);
     assert_eq!(Vector3d::zero().normalize(), Vector3d::ZERO);
     assert_eq!(a.distance(Vector3d::ZERO), 5.0);
