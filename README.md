@@ -2,7 +2,7 @@
 
 ## Port status
 
-Compared with packetevents 2.x (be11149) (estimate): **16 %** of the original's commands, permissions, config keys, messages and features work today; **21 %** once our open Horizon PRs are merged; the engine and SDK figures are not estimated. Estimated count: ~55/~420 items. Status: not yet compiled after the 2026-11-20 round.
+Compared with packetevents 2.x: the packet source, receive, send-to-player, user events and settings are wired on the combined SDK (no feature flags); the typed wrapper set is still partial (~85 of ~330). Status: awaiting round-2 build.
 
 > **Unofficial Rust port of packetevents for the Horizon server (https://github.com/arismoko/horizon). Not affiliated with or endorsed by the packetevents authors.**
 
@@ -84,20 +84,14 @@ horizon-launcher native-build <path to this folder> --server-output <dir> --vers
 
 ## Known gaps
 
-**This mod intercepts almost nothing yet.** A listener added with `add_listener` is called only for the packets
-the feature flags below wire in; `PACKET_SOURCE_WIRED` is `false` and `RECEIVE_SOURCE_WIRED` is `true` only with
-`horizon_serverbound_packet`. What Horizon's mod API lacks on main, exactly:
+Wired on the combined SDK (no cargo features): `server_packet` with `watch_outgoing_packets` (every play
+packet id is watched while a listener exists), `serverbound_packet` with body rewrite and cancel,
+`player_send_packet` (`send_to_player`), `registry_protocol_id` (`protocol_id`), `PacketEventsSettings` and the
+user connect/login/disconnect callbacks on `PacketListener`. Still missing:
 
-- a server-side hook for the play packets the server sends a player (the API has only the client-side `client_packet` and `client_packet_send`);
-- a serverbound hook that carries every packet's body: the `serverbound_packet` hook of horizon-rust/horizon#18803 gives only the packet id, and a custom payload's channel and bytes. Behind the cargo feature `horizon_serverbound_packet` (off by default) the receive listeners hear custom payloads and a cancel drops them; no other packet reaches a listener, and a listener cannot rewrite a packet;
-- sending a vanilla play packet to one player: `player_send_packet` of horizon-rust/horizon#18021 is used behind the cargo feature `horizon_player_send_packet` (off by default), through the private `send_to_player`. Without the feature nothing is sent;
-- the item and particle registry protocol ids, so item slots and particles in packets are measured without them.
-
-Until those are on main the mod is a packet codec (types, wrappers, listener dispatch) for other mods. Also missing compared with packetevents:
-`PacketSendEvent` / `PacketReceiveEvent` / user connect, login and disconnect events (one `PacketEvent` serves both
-directions), `ClientVersion` and `ServerVersion`, the `User` details beyond uuid, name and state, `PacketEvents.load/init`
-settings, wrappers for the packets that have none (raw bytes only; about 280 of the ~330 packetevents wrappers are missing),
-and the packetevents names of the play packets Horizon renamed (`PLAYER_INFO`, `TITLE`, ...; only the login and configuration names and `PlayClient::ANIMATION` are aliased).
+- a serverbound packet is matched by vanilla name to the packetevents name (`custom_payload` is `PLUGIN_MESSAGE`); a packet whose packetevents name differs is not offered (engine need `packet_protocol_id`);
+- `ClientVersion` / `ServerVersion`, the `User` details beyond uuid, name and state, and the packetevents names of the play packets Horizon renamed (`PLAYER_INFO`, `TITLE`, ...);
+- wrappers for the packets that have none (raw bytes only; about 245 of the ~330 packetevents wrappers are missing), and the `PacketSendEvent` / `PacketReceiveEvent` split (one `PacketEvent` serves both directions).
 
 Player names: the mod keeps a uuid-to-name map, updated at each login and logout and rebuilt each tick, so `User::name`
 is set at the login and kept right after it.

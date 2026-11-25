@@ -162,4 +162,13 @@ pub trait PacketListener: Send + Sync {
 
     /// A packet the client sent to the server.
     fn on_packet_receive(&self, _event: &mut PacketEvent) {}
+
+    /// A user connected (packetevents' `UserConnectEvent`; here at login, the host's first sight).
+    fn on_user_connect(&self, _user: &User) {}
+
+    /// A user finished logging in (`UserLoginEvent`).
+    fn on_user_login(&self, _user: &User) {}
+
+    /// A user left (`UserDisconnectEvent`).
+    fn on_user_disconnect(&self, _user: &User) {}
 }

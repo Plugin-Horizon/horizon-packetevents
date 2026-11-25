@@ -1,53 +1,35 @@
 //! horizon-packetevents as an arismoko native mod (trait mod on `mod_api`). The packet model
 //! (packet types, events, listeners with priorities, typed wrappers) is the unchanged
-//! `horizon-packetevents-core` crate (`core/`); this file wires it to the hooks arismoko has.
-//!
-//! What arismoko does not have yet (see PORT_NOTES.md, every `TODO(arismoko-api: ...)`):
-//! - no hook for the play packets the server sends a player (`server_packet`), so nothing is
-//!   heard and the send-side listeners never run; the dispatch below is kept, compiled-out;
-//! - no cancellable receive hook for serverbound packets on main. The `serverbound_packet` hook of
-//!   horizon-rust/horizon#18803 is used behind the cargo feature `horizon_serverbound_packet` (off by
-//!   default) and hears custom payloads only. `net_from_client` is a parameterless stub, not used;
-//! - no registry codec for item slots and particles (`registry_protocol_id`), so the core's
-//!   basic measures are used and anything else stays as it was sent.
+//! `horizon-packetevents-core` crate (`core/`); this file wires it to the hooks of the SDK:
+//! `server_packet` (with `watch_outgoing_packets`) for the send side, `serverbound_packet` for the
+//! receive side and `player_send_packet` for sending a packet to one player.
 
 pub mod horizon_packetevents_core;
 use crate::horizon_packetevents_core::pe::{
     BasicRegistry, ConnectionState, Outcome, PacketEvents, PacketType, User,
 };
-#[cfg(feature = "horizon_serverbound_packet")]
-use crate::horizon_packetevents_core::pe::packet_type::PlayClient;
-#[cfg(feature = "horizon_serverbound_packet")]
-use crate::horizon_packetevents_core::pe::wrapper::Wrapper;
-#[cfg(feature = "horizon_serverbound_packet")]
-use crate::horizon_packetevents_core::pe::wrapper::serverbound::PluginMessage;
+use crate::horizon_packetevents_core::pe::packet_type::{PlayClient, PlayServer};
 use mod_api::{
     Hooks, Identifier, PlayerLoggedInEvent, PlayerLoggedOutEvent, ServerHost, ServerTickEvent,
     ServerTickPhase,
 };
-#[cfg(feature = "horizon_serverbound_packet")]
-use mod_api::{Flow, ServerboundPacketEvent};
-#[cfg(feature = "horizon_player_send_packet")]
-use mod_api::ClientboundPlayPacket;
+use mod_api::{ClientboundPlayPacket, Flow, ServerPacketEvent, ServerboundPacketEvent};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-/// Whether a packet source is wired to the listeners. It is not: Horizon has no server-side packet
-/// hook yet (see the Known gaps in the README), so `add_listener` registers a listener that is never
-/// called. A mod that depends on interception can check this first.
-pub const PACKET_SOURCE_WIRED: bool = false;
+/// Whether the send side is wired: the outgoing packets of the watched ids reach the send listeners.
+pub const PACKET_SOURCE_WIRED: bool = true;
 
-/// Whether the receive side is wired: a player's custom payloads reach the receive listeners and a
-/// listener's cancel drops the payload. True only with the cargo feature `horizon_serverbound_packet`
-/// (the `serverbound_packet` hook of horizon-rust/horizon#18803, not on main yet). Other serverbound
-/// packets never reach the listeners: their bodies are not in the hook.
-pub const RECEIVE_SOURCE_WIRED: bool = cfg!(feature = "horizon_serverbound_packet");
+/// Whether the receive side is wired (`serverbound_packet`).
+pub const RECEIVE_SOURCE_WIRED: bool = true;
+
+/// Whether the outgoing watch is on.
+static WATCHING: AtomicBool = AtomicBool::new(false);
 
 /// The mod's packet API, for other mods that depend on this crate: `packet_events().add_listener`.
 pub fn packet_events() -> &'static PacketEvents {
     static API: OnceLock<PacketEvents> = OnceLock::new();
-    // TODO(arismoko-api: registry_protocol_id): item slots and particles are measured by the
-    // core's basic rules only; the item and particle codecs of the game are not reachable.
     API.get_or_init(|| PacketEvents::new(Box::new(BasicRegistry)))
 }
 
@@ -58,7 +40,6 @@ struct Mod {
 }
 
 /// What a send-side dispatch tells the engine to do with the packet.
-#[allow(dead_code)]
 enum SendAction {
     /// Sent as it was.
     Keep,
@@ -85,9 +66,7 @@ impl Mod {
     }
 
     /// The send-side dispatch of one play packet (id and body, without the frame), as a packet
-    /// hook would hand it over. Kept compiled-out until arismoko has `server_packet`
-    /// (TODO(arismoko-api: server_packet)).
-    #[allow(dead_code)]
+    /// hook hands it over.
     fn dispatch_server_packet(&self, uuid: u128, id: i32, body: &[u8]) -> SendAction {
         let Some(packet_type) = PacketType::lookup(ConnectionState::Play, true, id) else {
             return SendAction::Keep;
@@ -103,8 +82,7 @@ impl Mod {
     /// A plugin channel message from a player, as the serverbound hook hands it over. Returns the
     /// outcome: `Cancelled` when a listener dropped it. A changed body cannot be applied (the hook
     /// has no rewrite), so `Changed` is treated as `Unchanged` by the caller.
-    #[cfg(feature = "horizon_serverbound_packet")]
-    fn dispatch_plugin_message(&self, uuid: u128, channel: &str, data: &[u8]) -> Outcome {
+        fn dispatch_plugin_message(&self, uuid: u128, channel: &str, data: &[u8]) -> Outcome {
         let body = PluginMessage {
             channel: channel.to_owned(),
             data: data.to_vec(),
@@ -121,6 +99,11 @@ impl Mod {
 /// Keeps the name map in step with the join and the leave, not only at the next tick.
 impl Mod {
     fn remember_name(&self, uuid: u128, name: &str) {
+        packet_events().dispatch_user_login(&User {
+            uuid,
+            name: name.to_owned(),
+            state: ConnectionState::Play,
+        });
         self.names
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -128,6 +111,7 @@ impl Mod {
     }
 
     fn forget_name(&self, uuid: u128) {
+        packet_events().dispatch_user_disconnect(&self.user(uuid));
         self.names
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -141,9 +125,13 @@ impl Hooks for Mod {
         if !matches!(event.phase, ServerTickPhase::ServerTickStart { world_running: true, .. }) {
             return;
         }
-        // TODO(arismoko-api: server_packet): the outgoing packet watch (`watch_server_packets` in
-        // the horizon-rust port) is switched on here once the hook exists; until then no packet
-        // is heard.
+        // The outgoing watch follows the listeners: every play packet id while one listens, none
+        // while no one does (a watched packet holds its player's packets until the end of the tick).
+        let want = packet_events().listener_count() > 0;
+        if want != WATCHING.swap(want, Ordering::Relaxed) {
+            let ids: Vec<i32> = PlayServer::ALL.iter().map(|p| p.id()).collect();
+            host.watch_outgoing_packets(&ids, want);
+        }
         // Rebuilt, not added to: a player who left is gone and one who joined has a name at once.
         let mut names = HashMap::new();
         for p in host.players().server_players() {
@@ -164,23 +152,58 @@ impl Hooks for Mod {
         self.forget_name(event.player);
     }
 
-    /// Receive side, behind the cargo feature `horizon_serverbound_packet` (off by default: the hook
-    /// is not on main yet). Only custom payloads carry a body, so only they reach the listeners; a
-    /// listener that cancels one drops it (`Flow::Cancel`).
-    #[cfg(feature = "horizon_serverbound_packet")]
+    /// Receive side: every play packet a client sent. The packet type is found by its vanilla name
+    /// (`minecraft:move_player_pos` is `MOVE_PLAYER_POS` ...), a custom payload is `PLUGIN_MESSAGE`;
+    /// a packet whose packetevents name differs from vanilla's is not offered (see the README).
+    /// A listener's cancel drops the packet, a changed body is handled by the server.
     fn serverbound_packet(
         &self,
         _host: &mut dyn ServerHost,
         event: &mut ServerboundPacketEvent<'_>,
     ) -> Flow {
-        let Some(payload) = event.packet.custom_payload.as_ref() else {
+        if packet_events().listener_count() == 0 {
+            return Flow::Continue;
+        }
+        let Some(packet) = client_packet_for(event.packet.id.path()) else {
             return Flow::Continue;
         };
-        match self.dispatch_plugin_message(event.player, &payload.channel, &payload.data) {
+        match self.dispatch_client_packet(event.player, packet, event.body) {
             Outcome::Cancelled => Flow::Cancel,
-            Outcome::Unchanged | Outcome::Changed(_) => Flow::Continue,
+            Outcome::Changed(body) => {
+                *event.body = body;
+                Flow::Continue
+            }
+            Outcome::Unchanged => Flow::Continue,
         }
     }
+
+    /// Send side: the play packets of the ids the mod watches.
+    fn server_packet(
+        &self,
+        _host: &mut dyn ServerHost,
+        event: &mut ServerPacketEvent<'_>,
+    ) -> Flow {
+        match self.dispatch_server_packet(event.player, event.packet_id, event.body) {
+            SendAction::Keep => Flow::Continue,
+            SendAction::Cancel => Flow::Cancel,
+            SendAction::Replace(_, body) => {
+                *event.body = body;
+                Flow::Continue
+            }
+        }
+    }
+}
+
+/// The serverbound packet a vanilla type path names, by packetevents' name.
+fn client_packet_for(path: &str) -> Option<PlayClient> {
+    let name = if path == "custom_payload" { "PLUGIN_MESSAGE".to_owned() } else { path.to_ascii_uppercase() };
+    PlayClient::ALL.iter().copied().find(|p| p.name() == name)
+}
+
+/// The id of a registry entry in the game's protocol (an item or entity type id a wrapper
+/// writes), None for an unknown name (`registry_protocol_id`).
+pub fn protocol_id(host: &dyn ServerHost, registry: &str, name: &str) -> Option<i32> {
+    host.registry_protocol_id(&Identifier::parse(registry).ok()?, &Identifier::parse(name).ok()?)
 }
 
 /// Sending a typed packet to one player (`send_to_player` in the horizon-rust port). `name` is the
@@ -189,9 +212,7 @@ impl Hooks for Mod {
 /// checks the body and sends it as it is.
 /// Behind the cargo feature `horizon_player_send_packet` (horizon-rust/horizon#18021, not on main yet);
 /// without it nothing is sent and this returns false.
-#[cfg(feature = "horizon_player_send_packet")]
-#[allow(dead_code)]
-fn send_to_player(host: &mut dyn ServerHost, uuid: u128, name: &str, body: &[u8]) -> bool {
+pub fn send_to_player(host: &mut dyn ServerHost, uuid: u128, name: &str, body: &[u8]) -> bool {
     let Ok(name) = Identifier::parse(name) else {
         return false;
     };
@@ -202,19 +223,8 @@ fn send_to_player(host: &mut dyn ServerHost, uuid: u128, name: &str, body: &[u8]
         .is_ok()
 }
 
-/// Without the feature `horizon_player_send_packet` the send is not available: nothing is sent.
-#[cfg(not(feature = "horizon_player_send_packet"))]
-#[allow(dead_code)]
-fn send_to_player(host: &mut dyn ServerHost, uuid: u128, name: &str, body: &[u8]) -> bool {
-    // HMOD-GAP(player-send-packet): Horizon main has no server-side send of a vanilla play packet to one
-    // player (only declared payload channels, `PlayerRef::send_payload`). Nothing is sent.
-    let _ = (host, uuid, name, body);
-    false
-}
-
 /// Splits a frame (VarInt id, then the body) into the id and the body.
-#[allow(dead_code)]
-fn split_frame(frame: &[u8]) -> Option<(i32, &[u8])> {
+pub fn split_frame(frame: &[u8]) -> Option<(i32, &[u8])> {
     let mut id: u32 = 0;
     for (i, byte) in frame.iter().enumerate().take(5) {
         id |= u32::from(byte & 0x7F) << (7 * i);

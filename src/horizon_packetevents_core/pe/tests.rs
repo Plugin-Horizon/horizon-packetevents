@@ -1484,3 +1484,29 @@ fn entity_movement_wrappers_round_trip() {
     round_trip(EntityRotation { entity_id: 5, yaw: 1, pitch: 2, on_ground: true });
     round_trip(EntityEquipment { entity_id: 3, slots: vec![(0, RawItem::empty()), (5, RawItem::empty())] });
 }
+
+#[test]
+fn user_events_reach_every_listener_and_settings_default_like_the_original() {
+    struct Count(Mutex<Vec<&'static str>>);
+    impl PacketListener for Count {
+        fn on_user_connect(&self, _u: &User) {
+            self.0.lock().unwrap().push("connect");
+        }
+        fn on_user_login(&self, _u: &User) {
+            self.0.lock().unwrap().push("login");
+        }
+        fn on_user_disconnect(&self, _u: &User) {
+            self.0.lock().unwrap().push("disconnect");
+        }
+    }
+    let api = PacketEvents::new(Box::new(BasicRegistry));
+    let count = Arc::new(Count(Mutex::new(Vec::new())));
+    api.add_listener(count.clone());
+    let user = User { uuid: 1, name: "a".into(), state: ConnectionState::Play };
+    api.dispatch_user_login(&user);
+    api.dispatch_user_disconnect(&user);
+    assert_eq!(*count.0.lock().unwrap(), ["connect", "login", "disconnect"]);
+    let s = super::manager::PacketEventsSettings::default();
+    assert!(s.check_for_updates && s.re_encode_by_default && s.kick_on_packet_exception);
+    assert!(!s.debug && !s.full_stack_trace);
+}

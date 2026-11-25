@@ -95,6 +95,30 @@ impl PacketEvents {
             .len()
     }
 
+    /// Tells the listeners a user connected and logged in.
+    pub fn dispatch_user_login(&self, user: &User) {
+        for listener in self.snapshot() {
+            listener.on_user_connect(user);
+            listener.on_user_login(user);
+        }
+    }
+
+    /// Tells the listeners a user left.
+    pub fn dispatch_user_disconnect(&self, user: &User) {
+        for listener in self.snapshot() {
+            listener.on_user_disconnect(user);
+        }
+    }
+
+    fn snapshot(&self) -> Vec<Arc<dyn PacketListener>> {
+        self.listeners
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .map(|e| Arc::clone(&e.listener))
+            .collect()
+    }
+
     /// Runs the listeners on a packet the server is about to send to `user`.
     pub fn dispatch_send(&self, user: &User, packet: PacketType, body: &[u8]) -> Outcome {
         self.dispatch(user, packet, body, true)
@@ -129,5 +153,52 @@ impl PacketEvents {
         } else {
             Outcome::Unchanged
         }
+    }
+}
+
+/// packetevents' `PacketEventsSettings` (the library's own switches, read by dependents such as
+/// HuskSync when they build the API). `re_encode_by_default` is what `needs_reencode` starts as.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PacketEventsSettings {
+    pub check_for_updates: bool,
+    pub debug: bool,
+    pub re_encode_by_default: bool,
+    pub full_stack_trace: bool,
+    pub kick_on_packet_exception: bool,
+}
+
+impl Default for PacketEventsSettings {
+    /// The original's defaults.
+    fn default() -> Self {
+        PacketEventsSettings {
+            check_for_updates: true,
+            debug: false,
+            re_encode_by_default: true,
+            full_stack_trace: false,
+            kick_on_packet_exception: true,
+        }
+    }
+}
+
+impl PacketEventsSettings {
+    pub fn check_for_updates(mut self, on: bool) -> Self {
+        self.check_for_updates = on;
+        self
+    }
+    pub fn debug(mut self, on: bool) -> Self {
+        self.debug = on;
+        self
+    }
+    pub fn re_encode_by_default(mut self, on: bool) -> Self {
+        self.re_encode_by_default = on;
+        self
+    }
+    pub fn full_stack_trace(mut self, on: bool) -> Self {
+        self.full_stack_trace = on;
+        self
+    }
+    pub fn kick_on_packet_exception(mut self, on: bool) -> Self {
+        self.kick_on_packet_exception = on;
+        self
     }
 }
