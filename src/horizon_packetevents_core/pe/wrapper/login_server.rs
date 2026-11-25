@@ -5,7 +5,7 @@
 //! retrooper and contributors, GPL-3.0-or-later. See NOTICE. The wrapper set and names follow
 //! packetevents; the wire layouts are Minecraft 26.3's.
 #![allow(clippy::all)]
-#![allow(unused_imports)]
+#![allow(unused_imports, unused_parens, unused_mut)]
 
 use super::support::*;
 use super::manual::*;

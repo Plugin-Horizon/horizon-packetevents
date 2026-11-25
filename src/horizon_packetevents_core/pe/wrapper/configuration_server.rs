@@ -5,7 +5,7 @@
 //! retrooper and contributors, GPL-3.0-or-later. See NOTICE. The wrapper set and names follow
 //! packetevents; the wire layouts are Minecraft 26.3's.
 #![allow(clippy::all)]
-#![allow(unused_imports)]
+#![allow(unused_imports, unused_parens, unused_mut)]
 
 use super::support::*;
 use super::manual::*;
@@ -357,7 +357,7 @@ impl StoreCookie {
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(StoreCookie {
             key: r.identifier()?,
-            payload: r.byte_array(MAX_COOKIE)?,
+            payload: r.byte_array(5120)?,
         })
     }
     #[allow(unused_variables)]

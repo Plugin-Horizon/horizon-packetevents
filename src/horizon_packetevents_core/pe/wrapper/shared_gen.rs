@@ -5,7 +5,7 @@
 //! retrooper and contributors, GPL-3.0-or-later. See NOTICE. The wrapper set and names follow
 //! packetevents; the wire layouts are Minecraft 26.3's.
 #![allow(clippy::all)]
-#![allow(unused_imports)]
+#![allow(unused_imports, unused_parens, unused_mut)]
 
 use super::support::*;
 use super::manual::*;
@@ -171,15 +171,15 @@ impl ChunkBiomeData {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ChunkData {
+pub struct ChunkDataPart {
     pub heightmaps: Vec<(i32, Vec<i64>)>,
     pub buffer: Vec<u8>,
     pub block_entities: Vec<BlockEntityInfo>,
 }
-impl ChunkData {
+impl ChunkDataPart {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
-        Ok(ChunkData {
+        Ok(ChunkDataPart {
             heightmaps: read_list(r, 16, |r| Ok((r.varint()?, r.long_array()?)))?,
             buffer: r.byte_array(1 << 24)?,
             block_entities: read_list(r, 1 << 20, |r| Ok(BlockEntityInfo::read(r, reg)?))?,
@@ -193,7 +193,7 @@ impl ChunkData {
     }
     #[cfg(test)]
     pub fn sample() -> Self {
-        ChunkData {
+        ChunkDataPart {
             heightmaps: vec![(1, vec![1, 2])],
             buffer: vec![1, 2, 3],
             block_entities: vec![BlockEntityInfo::sample()],
