@@ -67,11 +67,11 @@ impl Mod {
 
     /// The send-side dispatch of one play packet (id and body, without the frame), as a packet
     /// hook hands it over.
-    fn dispatch_server_packet(&self, uuid: u128, id: i32, body: &[u8]) -> SendAction {
+    fn dispatch_server_packet(&self, uuid: u128, id: i32, body: &[u8], from_mod: bool) -> SendAction {
         let Some(packet_type) = PacketType::lookup(ConnectionState::Play, true, id) else {
             return SendAction::Keep;
         };
-        match packet_events().dispatch_send(&self.user(uuid), packet_type, body) {
+        match packet_events().dispatch_send_from(&self.user(uuid), packet_type, body, from_mod) {
             Outcome::Unchanged => SendAction::Keep,
             Outcome::Cancelled => SendAction::Cancel,
             // A body that no longer decodes leaves the packet as it was; the listener is at fault.
@@ -142,19 +142,19 @@ impl Hooks for Mod {
         self.forget_name(event.player);
     }
 
-    /// Receive side: every play packet a client sent. The packet type is found by its vanilla name
-    /// (`minecraft:move_player_pos` is `MOVE_PLAYER_POS` ...), a custom payload is `PLUGIN_MESSAGE`;
-    /// a packet whose packetevents name differs from vanilla's is not offered (see the README).
-    /// A listener's cancel drops the packet, a changed body is handled by the server.
+    /// Receive side: every play packet a client sent. The packet type is found by its protocol id
+    /// (`packet_protocol_id` of the vanilla name, so a packet packetevents calls differently, like a custom payload
+    /// that is `PLUGIN_MESSAGE`, is offered as well). A listener's cancel drops the packet, a changed body is
+    /// handled by the server.
     fn serverbound_packet_body(
         &self,
-        _host: &mut dyn ServerHost,
+        host: &mut dyn ServerHost,
         event: &mut ServerboundPacketBodyEvent<'_>,
     ) -> Flow {
         if packet_events().listener_count() == 0 {
             return Flow::Continue;
         }
-        let Some(packet) = client_packet_for(event.packet.id.path()) else {
+        let Some(packet) = client_packet_for(&*host, event.packet.id.path()) else {
             return Flow::Continue;
         };
         match self.dispatch_client_packet(event.player, packet, &event.body[..]) {
@@ -173,7 +173,7 @@ impl Hooks for Mod {
         _host: &mut dyn ServerHost,
         event: &mut ServerPacketEvent<'_>,
     ) -> Flow {
-        match self.dispatch_server_packet(event.player, event.packet_id, &event.body[..]) {
+        match self.dispatch_server_packet(event.player, event.packet_id, &event.body[..], event.from_mod) {
             SendAction::Keep => Flow::Continue,
             SendAction::Cancel => Flow::Cancel,
             SendAction::Replace(_, body) => {
@@ -184,10 +184,10 @@ impl Hooks for Mod {
     }
 }
 
-/// The serverbound packet a vanilla type path names, by packetevents' name.
-fn client_packet_for(path: &str) -> Option<PlayClient> {
-    let name = if path == "custom_payload" { "PLUGIN_MESSAGE".to_owned() } else { path.to_ascii_uppercase() };
-    PlayClient::ALL.iter().copied().find(|p| p.name() == name)
+/// The serverbound packet a vanilla type path (`move_player_pos`) names: the engine says its id in the protocol the
+/// server speaks (`packet_protocol_id`), which is looked up in the packet table.
+fn client_packet_for(host: &dyn ServerHost, path: &str) -> Option<PlayClient> {
+    PlayClient::from_id(host.packet_protocol_id(true, path)?)
 }
 
 /// The id of a registry entry in the game's protocol (an item or entity type id a wrapper
@@ -200,8 +200,6 @@ pub fn protocol_id(host: &dyn ServerHost, registry: &str, name: &str) -> Option<
 /// vanilla packet type with its namespace (`minecraft:set_player_team`), not the core's PacketEvents name: the core calls
 /// some packets differently (`teams`), so the core's id-to-name is not used here. `player_send_packet`
 /// checks the body and sends it as it is.
-/// Behind the cargo feature `horizon_player_send_packet` (horizon-rust/horizon#18021, not on main yet);
-/// without it nothing is sent and this returns false.
 pub fn send_to_player(host: &mut dyn ServerHost, uuid: u128, name: &str, body: &[u8]) -> bool {
     let Ok(name) = Identifier::parse(name) else {
         return false;

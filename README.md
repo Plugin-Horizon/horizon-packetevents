@@ -89,7 +89,8 @@ packet id is watched while a listener exists), `serverbound_packet_body` with bo
 `player_send_packet` (`send_to_player`), `registry_protocol_id` (`protocol_id`), `PacketEventsSettings` and the
 user connect/login/disconnect callbacks on `PacketListener`. Still missing:
 
-- a serverbound packet is matched by vanilla name to the packetevents name (`custom_payload` is `PLUGIN_MESSAGE`); a packet whose packetevents name differs is not offered (engine need `packet_protocol_id`);
+- a serverbound packet is found by its protocol id (`packet_protocol_id` of its vanilla name), so packetevents' own names (`PLUGIN_MESSAGE` for `custom_payload`) need no table; a packet the engine has no id for is not offered;
+- a packet a mod sent is marked (`PacketEvent::is_from_mod`, the engine's `from_mod`), so a listener can skip its own sends;
 
 - wrappers beyond those the rec plugins use are not built (no plugin on the rec servers calls them); `ClientVersion` is by protocol number only.
 

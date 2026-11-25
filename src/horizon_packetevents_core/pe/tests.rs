@@ -1520,3 +1520,24 @@ fn value_types_use_the_protocol_ids() {
     assert_eq!(GameMode::from_id(4), None);
     assert!(UserProfile::default().textures().is_none());
 }
+
+/// Records `is_from_mod` of the packets it hears.
+struct FromModProbe(Arc<Mutex<Vec<bool>>>);
+
+impl PacketListener for FromModProbe {
+    fn on_packet_send(&self, event: &mut PacketEvent) {
+        self.0.lock().unwrap().push(event.is_from_mod());
+    }
+}
+
+#[test]
+fn a_send_from_a_mod_is_marked_for_the_listeners() {
+    let api = PacketEvents::new(Box::new(BasicRegistry));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    api.add_listener(Arc::new(FromModProbe(seen.clone())));
+    let packet = PacketType::PlayServer(PlayServer::KEEP_ALIVE);
+    api.dispatch_send(&user(), packet, &keep_alive_body(1));
+    api.dispatch_send_from(&user(), packet, &keep_alive_body(2), true);
+    api.dispatch_send_from(&user(), packet, &keep_alive_body(3), false);
+    assert_eq!(*seen.lock().unwrap(), [false, true, false]);
+}

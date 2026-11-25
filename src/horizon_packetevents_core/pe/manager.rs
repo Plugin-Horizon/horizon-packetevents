@@ -121,15 +121,20 @@ impl PacketEvents {
 
     /// Runs the listeners on a packet the server is about to send to `user`.
     pub fn dispatch_send(&self, user: &User, packet: PacketType, body: &[u8]) -> Outcome {
-        self.dispatch(user, packet, body, true)
+        self.dispatch(user, packet, body, true, false)
+    }
+
+    /// As `dispatch_send`, for a packet a mod's hook sent (`from_mod`, read with `PacketEvent::is_from_mod`).
+    pub fn dispatch_send_from(&self, user: &User, packet: PacketType, body: &[u8], from_mod: bool) -> Outcome {
+        self.dispatch(user, packet, body, true, from_mod)
     }
 
     /// Runs the listeners on a packet `user` sent to the server.
     pub fn dispatch_receive(&self, user: &User, packet: PacketType, body: &[u8]) -> Outcome {
-        self.dispatch(user, packet, body, false)
+        self.dispatch(user, packet, body, false, false)
     }
 
-    fn dispatch(&self, user: &User, packet: PacketType, body: &[u8], send: bool) -> Outcome {
+    fn dispatch(&self, user: &User, packet: PacketType, body: &[u8], send: bool, from_mod: bool) -> Outcome {
         // Clone the list so listeners may add or remove listeners while the packet runs.
         let listeners: Vec<Arc<dyn PacketListener>> = self
             .listeners
@@ -138,7 +143,7 @@ impl PacketEvents {
             .iter()
             .map(|e| Arc::clone(&e.listener))
             .collect();
-        let mut event = PacketEvent::new(packet, user.clone(), body.to_vec());
+        let mut event = PacketEvent::new(packet, user.clone(), body.to_vec()).with_from_mod(from_mod);
         for listener in &listeners {
             if send {
                 listener.on_packet_send(&mut event);

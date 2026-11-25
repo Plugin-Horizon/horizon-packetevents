@@ -1,4 +1,5 @@
 # hmod port: packetevents
+Round 3 (2026-11-25): the cargo features `horizon_serverbound_packet` and `horizon_player_send_packet` are gone (both APIs are in the SDK). The receive side finds the packet by `packet_protocol_id` and `PlayClient::from_id` (the old name match compared lower-case names with upper-case ones and never matched). `ServerPacketEvent::from_mod` is passed on as `PacketEvent::is_from_mod`; test `a_send_from_a_mod_is_marked_for_the_listeners`.
 Parity: ~16% now / ~21% with our PRs (~66/~420 items; estimate, see audit/PARITY.md)
 Round 1
 - Fixed: src/lib.rs import: `ClientboundPlayPacket` removed from `mod_api` imports (1 error; the type does not exist on main).

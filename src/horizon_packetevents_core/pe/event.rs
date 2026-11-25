@@ -56,6 +56,7 @@ pub struct PacketEvent {
     body: Vec<u8>,
     cancelled: bool,
     reencode: bool,
+    from_mod: bool,
 }
 
 impl PacketEvent {
@@ -67,7 +68,20 @@ impl PacketEvent {
             body,
             cancelled: false,
             reencode: false,
+            from_mod: false,
         }
+    }
+
+    /// Marks the packet as sent by a mod (or by the game on a mod's behalf): `ServerPacketEvent::from_mod`. A listener
+    /// that rewrites a kind of packet skips these to avoid answering its own sends.
+    pub fn with_from_mod(mut self, from_mod: bool) -> PacketEvent {
+        self.from_mod = from_mod;
+        self
+    }
+
+    /// Whether a mod's hook was running when the packet was sent.
+    pub fn is_from_mod(&self) -> bool {
+        self.from_mod
     }
 
     pub fn packet_type(&self) -> PacketType {
