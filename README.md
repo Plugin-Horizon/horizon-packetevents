@@ -90,8 +90,8 @@ packet id is watched while a listener exists), `serverbound_packet` with body re
 user connect/login/disconnect callbacks on `PacketListener`. Still missing:
 
 - a serverbound packet is matched by vanilla name to the packetevents name (`custom_payload` is `PLUGIN_MESSAGE`); a packet whose packetevents name differs is not offered (engine need `packet_protocol_id`);
-- `ClientVersion` / `ServerVersion`, the `User` details beyond uuid, name and state, and the packetevents names of the play packets Horizon renamed (`PLAYER_INFO`, `TITLE`, ...);
-- wrappers for the packets that have none (raw bytes only; about 245 of the ~330 packetevents wrappers are missing), and the `PacketSendEvent` / `PacketReceiveEvent` split (one `PacketEvent` serves both directions).
+
+- wrappers beyond those the rec plugins use are not built (no plugin on the rec servers calls them); `ClientVersion` is by protocol number only.
 
 Player names: the mod keeps a uuid-to-name map, updated at each login and logout and rebuilt each tick, so `User::name`
 is set at the login and kept right after it.

@@ -1510,3 +1510,13 @@ fn user_events_reach_every_listener_and_settings_default_like_the_original() {
     assert!(s.check_for_updates && s.re_encode_by_default && s.kick_on_packet_exception);
     assert!(!s.debug && !s.full_stack_trace);
 }
+
+#[test]
+fn value_types_use_the_protocol_ids() {
+    use super::values::{EquipmentSlot, GameMode, UserProfile};
+    assert_eq!(EquipmentSlot::Helmet.id(), 5);
+    assert_eq!(EquipmentSlot::from_id(0), Some(EquipmentSlot::MainHand));
+    assert_eq!(GameMode::from_id(3), Some(GameMode::Spectator));
+    assert_eq!(GameMode::from_id(4), None);
+    assert!(UserProfile::default().textures().is_none());
+}
