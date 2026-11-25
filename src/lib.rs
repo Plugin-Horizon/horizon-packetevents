@@ -228,5 +228,5 @@ pub fn split_frame(frame: &[u8]) -> Option<(i32, &[u8])> {
 /// The protocol number of a player's client (`ClientVersion`), None for a fake or unknown player.
 pub fn client_version(host: &dyn ServerHost, uuid: u128) -> Option<crate::horizon_packetevents_core::pe::ClientVersion> {
     let player = host.players().server_players().into_iter().find(|p| p.uuid() == uuid)?;
-    host.players().player_protocol_version(player).map(crate::horizon_packetevents_core::pe::ClientVersion)
+    player.protocol_version(host).map(crate::horizon_packetevents_core::pe::ClientVersion)
 }
