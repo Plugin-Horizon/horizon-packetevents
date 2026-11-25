@@ -1,7 +1,7 @@
 //! horizon-packetevents as an arismoko native mod (trait mod on `mod_api`). The packet model
 //! (packet types, events, listeners with priorities, typed wrappers) is the unchanged
 //! `horizon-packetevents-core` crate (`core/`); this file wires it to the hooks of the SDK:
-//! `server_packet` (with `watch_outgoing_packets`) for the send side, `serverbound_packet` for the
+//! `server_packet` (with `watch_outgoing_packets`) for the send side, `serverbound_packet_body` for the
 //! receive side and `player_send_packet` for sending a packet to one player.
 
 pub mod horizon_packetevents_core;
@@ -13,7 +13,7 @@ use mod_api::{
     Hooks, Identifier, PlayerLoggedInEvent, PlayerLoggedOutEvent, ServerHost, ServerTickEvent,
     ServerTickPhase,
 };
-use mod_api::{ClientboundPlayPacket, Flow, ServerPacketEvent, ServerboundPacketEvent};
+use mod_api::{ClientboundPlayPacket, Flow, ServerPacketEvent, ServerboundPacketBodyEvent};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -21,7 +21,7 @@ use std::sync::{Mutex, OnceLock};
 /// Whether the send side is wired: the outgoing packets of the watched ids reach the send listeners.
 pub const PACKET_SOURCE_WIRED: bool = true;
 
-/// Whether the receive side is wired (`serverbound_packet`).
+/// Whether the receive side is wired (`serverbound_packet_body`).
 pub const RECEIVE_SOURCE_WIRED: bool = true;
 
 /// Whether the outgoing watch is on.
@@ -146,10 +146,10 @@ impl Hooks for Mod {
     /// (`minecraft:move_player_pos` is `MOVE_PLAYER_POS` ...), a custom payload is `PLUGIN_MESSAGE`;
     /// a packet whose packetevents name differs from vanilla's is not offered (see the README).
     /// A listener's cancel drops the packet, a changed body is handled by the server.
-    fn serverbound_packet(
+    fn serverbound_packet_body(
         &self,
         _host: &mut dyn ServerHost,
-        event: &mut ServerboundPacketEvent<'_>,
+        event: &mut ServerboundPacketBodyEvent<'_>,
     ) -> Flow {
         if packet_events().listener_count() == 0 {
             return Flow::Continue;

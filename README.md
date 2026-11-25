@@ -85,7 +85,7 @@ horizon-launcher native-build <path to this folder> --server-output <dir> --vers
 ## Known gaps
 
 Wired on the combined SDK (no cargo features): `server_packet` with `watch_outgoing_packets` (every play
-packet id is watched while a listener exists), `serverbound_packet` with body rewrite and cancel,
+packet id is watched while a listener exists), `serverbound_packet_body` with body rewrite and cancel,
 `player_send_packet` (`send_to_player`), `registry_protocol_id` (`protocol_id`), `PacketEventsSettings` and the
 user connect/login/disconnect callbacks on `PacketListener`. Still missing:
 
