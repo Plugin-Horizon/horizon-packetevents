@@ -2,7 +2,7 @@
 
 ## Port status
 
-Compared with packetevents 2.x: the packet source, receive, send-to-player, user events and settings are wired on the combined SDK (no feature flags); the typed wrapper set is still partial (~85 of ~330). Status: awaiting round-2 build.
+Compared with packetevents 2.x: the packet source, receive, send-to-player, user events and settings are wired on the combined SDK (no feature flags); a typed wrapper exists for every packet of 26.3 (generated from the engine's packet definitions with `tools/gen_wrappers.py`, plus hand-written ones in `manual.rs`); legacy pre-1.19.3 wrappers are not provided. Send and receive events are typed (`PacketSendEvent`, `PacketReceiveEvent`).
 
 > **Unofficial Rust port of packetevents for the Horizon server (https://github.com/arismoko/horizon). Not affiliated with or endorsed by the packetevents authors.**
 
