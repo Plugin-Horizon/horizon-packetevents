@@ -974,23 +974,23 @@ impl Wrapper for PickItemFromEntity {
 /// Wrapper for `PlayClient::DEBUG_PING` (id 38).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DebugPing {
-    pub id: i32,
+    pub time: i64,
 }
 impl DebugPing {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(DebugPing {
-            id: r.i32()?,
+            time: r.i64()?,
         })
     }
     #[allow(unused_variables)]
     pub fn write(&self, w: &mut Writer) {
-        w.i32(*(&self.id));
+        w.i64(*(&self.time));
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         DebugPing {
-            id: 3,
+            time: 3,
         }
     }
 }

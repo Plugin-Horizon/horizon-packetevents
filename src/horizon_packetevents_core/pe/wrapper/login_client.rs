@@ -149,7 +149,7 @@ impl CookieResponse {
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(CookieResponse {
             key: r.identifier()?,
-            payload: read_opt(r, |r| Ok(r.byte_array(5120)?))?,
+            payload: read_opt(r, |r| Ok(r.byte_array({ super::configuration::MAX_COOKIE })?))?,
         })
     }
     #[allow(unused_variables)]

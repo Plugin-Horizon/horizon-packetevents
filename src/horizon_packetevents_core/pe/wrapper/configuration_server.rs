@@ -582,23 +582,23 @@ impl Wrapper for ClearDialog {
 /// Wrapper for `ConfigurationServer::SHOW_DIALOG` (id 19).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShowDialog {
-    pub dialog: DialogHolder,
+    pub dialog: Tag,
 }
 impl ShowDialog {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(ShowDialog {
-            dialog: DialogHolder::read(r, reg)?,
+            dialog: r.nbt()?,
         })
     }
     #[allow(unused_variables)]
     pub fn write(&self, w: &mut Writer) {
-        (&self.dialog).write(w);
+        w.nbt((&self.dialog));
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         ShowDialog {
-            dialog: DialogHolder::sample(),
+            dialog: Tag::String("a".to_string()),
         }
     }
 }

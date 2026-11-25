@@ -20,23 +20,23 @@ use super::shared_gen::*;
 /// Wrapper for `LoginServer::LOGIN_DISCONNECT` (id 0).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoginDisconnect {
-    pub reason: Tag,
+    pub reason_json: String,
 }
 impl LoginDisconnect {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(LoginDisconnect {
-            reason: r.nbt()?,
+            reason_json: r.string(262144)?,
         })
     }
     #[allow(unused_variables)]
     pub fn write(&self, w: &mut Writer) {
-        w.nbt((&self.reason));
+        w.string((&self.reason_json));
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         LoginDisconnect {
-            reason: Tag::String("a".to_string()),
+            reason_json: "a".to_string(),
         }
     }
 }

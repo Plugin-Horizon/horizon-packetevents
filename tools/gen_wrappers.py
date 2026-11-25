@@ -41,15 +41,38 @@ def parse_fields(body):
 def load_engine():
     structs = {}; enums = {}
     files = glob.glob(PROTO + '/packets/**/*.rs', recursive=True) + [PROTO + '/chunk.rs', PROTO + '/item.rs']
+    byfile = {}; count = {}
     for f in files:
         if f.endswith('tests.rs'): continue
         s = strip_comments(open(f).read())
+        stem = os.path.basename(f)[:-3]
         for m in re.finditer(r'packet!\(\s*(?:#\[[^\]]*\]\s*)*(\w+)\s*\{(.*?)\}\s*\);', s, re.S):
-            structs[m.group(1)] = parse_fields(m.group(2))
+            byfile.setdefault(stem, {})[m.group(1)] = parse_fields(m.group(2))
+            count[m.group(1)] = count.get(m.group(1), 0) + 1
+    dup = {n for n, c in count.items() if c > 1}
+    def alias(name, stem):
+        return '%s_%s' % (name, stem) if name in dup and name in byfile.get(stem, {}) else name
+    for stem, d in byfile.items():
+        for n, fl in d.items():
+            fl2 = []
+            for fn, c in fl:
+                c = re.sub(r'\b(\w+)\b', lambda m: alias(m.group(1), stem), c)
+                fl2.append((fn, c))
+            structs[alias(n, stem)] = fl2
+    for f in files:
+        if f.endswith('tests.rs'): continue
+        s = strip_comments(open(f).read())
+        stem = os.path.basename(f)[:-3]
         for m in re.finditer(r'packet_enum!\(\s*(?:#\[[^\]]*\]\s*)*(\w+),\s*crate::ids::(\w+)::(\w+)\s*\{(.*?)\}\s*\);', s, re.S):
             ents = {}
             for e in re.finditer(r'(\w+)\(([^)]*)\)\s*=\s*(\w+)(?:\s*=>\s*([\w:]+))?', m.group(4)):
-                ents[e.group(3)] = e.group(2).strip().split('::')[-1]
+                t = e.group(2).strip()
+                if '::' in t:
+                    parts = t.split('::'); tn = parts[-1]; tstem = parts[-2] if parts[-2] in byfile else stem
+                else:
+                    tn = t; tstem = stem
+                    if tn in dup and tn not in byfile.get(stem, {}): tstem = 'configuration'
+                ents[e.group(3)] = alias(tn, tstem)
             enums[(m.group(2), m.group(3))] = ents
     for f in files:
         for m in re.finditer(r'const (\w+): usize = ([\d_ *]+);', open(f).read()):

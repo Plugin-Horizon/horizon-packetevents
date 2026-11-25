@@ -1764,23 +1764,23 @@ impl Wrapper for Ping {
 /// Wrapper for `PlayServer::DEBUG_PONG` (id 63).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DebugPong {
-    pub id: i32,
+    pub time: i64,
 }
 impl DebugPong {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(DebugPong {
-            id: r.i32()?,
+            time: r.i64()?,
         })
     }
     #[allow(unused_variables)]
     pub fn write(&self, w: &mut Writer) {
-        w.i32(*(&self.id));
+        w.i64(*(&self.time));
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         DebugPong {
-            id: 3,
+            time: 3,
         }
     }
 }

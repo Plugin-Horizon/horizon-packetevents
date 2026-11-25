@@ -42,23 +42,23 @@ impl Wrapper for Request {
 /// Wrapper for `StatusClient::PING` (id 1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ping {
-    pub id: i32,
+    pub time: i64,
 }
 impl Ping {
     #[allow(unused_variables)]
     pub fn read(r: &mut Reader, reg: &dyn Registry) -> Result<Self> {
         Ok(Ping {
-            id: r.i32()?,
+            time: r.i64()?,
         })
     }
     #[allow(unused_variables)]
     pub fn write(&self, w: &mut Writer) {
-        w.i32(*(&self.id));
+        w.i64(*(&self.time));
     }
     #[cfg(test)]
     pub fn sample() -> Self {
         Ping {
-            id: 3,
+            time: 3,
         }
     }
 }
