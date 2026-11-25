@@ -23,7 +23,7 @@ pub enum SoundRef {
 }
 
 impl SoundRef {
-    fn read(r: &mut Reader) -> Result<SoundRef> {
+    pub(crate) fn read(r: &mut Reader) -> Result<SoundRef> {
         let id = r.varint()?;
         if id != 0 {
             return Ok(SoundRef::Registry(id - 1));
@@ -33,7 +33,7 @@ impl SoundRef {
         Ok(SoundRef::Inline { name, range })
     }
 
-    fn write(&self, w: &mut Writer) {
+    pub(crate) fn write(&self, w: &mut Writer) {
         match self {
             SoundRef::Registry(id) => w.varint(id + 1),
             SoundRef::Inline { name, range } => {
@@ -98,7 +98,7 @@ impl NumberFormat {
         })
     }
 
-    fn write(&self, w: &mut Writer) {
+    pub(crate) fn write(&self, w: &mut Writer) {
         match self {
             NumberFormat::Blank => w.varint(0),
             NumberFormat::Styled(t) => {
@@ -1429,3 +1429,8 @@ impl Wrapper for EntityEquipment {
         }
     }
 }
+
+// The wrappers generated from the engine's packet definitions, and the hand-written ones for the
+// structured packets, are reached through this module as well.
+pub use super::manual::{CraftRecipeResponse, DeclareCommands, DeclareRecipes, RecipeBookAdd, StopSound, UpdateAdvancements, Waypoint};
+pub use super::play_server::*;

@@ -401,3 +401,7 @@ impl Wrapper for ResourcePackStatus {
         w.varint(self.action);
     }
 }
+
+// The wrappers generated from the engine's packet definitions are reached through this module too.
+pub use super::manual::AdvancementTab;
+pub use super::play_client::*;

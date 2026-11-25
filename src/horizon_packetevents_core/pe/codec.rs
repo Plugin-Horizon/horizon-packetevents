@@ -177,6 +177,11 @@ impl<'a> Reader<'a> {
         self.take(n)
     }
 
+    /// The `n` bytes just read.
+    pub fn peek_back(&self, n: usize) -> &'a [u8] {
+        &self.data[self.pos - n..self.pos]
+    }
+
     /// Everything not read yet, without reading it.
     pub fn peek(&self) -> &'a [u8] {
         &self.data[self.pos..]
@@ -326,6 +331,28 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
+    /// An unsigned 16-bit number.
+    pub fn u16(&mut self) -> Result<u16> {
+        Ok(self.i16()? as u16)
+    }
+
+    /// A chunk position packed as x in the low and z in the high 32 bits (`ChunkPos.toLong`).
+    pub fn chunk_pos(&mut self) -> Result<[i32; 2]> {
+        let v = self.i64()?;
+        Ok([v as i32, (v >> 32) as i32])
+    }
+
+    /// A packed section position.
+    pub fn section_pos(&mut self) -> Result<[i32; 3]> {
+        Ok(unpack_section_pos(self.i64()?))
+    }
+
+    /// A VarInt-prefixed array of longs.
+    pub fn long_array(&mut self) -> Result<Vec<i64>> {
+        let n = self.count(self.remaining() / 8)?;
+        (0..n).map(|_| self.i64()).collect()
+    }
+
     /// A count (VarInt) of at most `max` elements.
     pub fn count(&mut self, max: usize) -> Result<usize> {
         let n = self.varint()?;
@@ -351,6 +378,25 @@ pub struct Writer {
 impl Writer {
     pub fn new() -> Self {
         Writer { data: Vec::new() }
+    }
+
+    pub fn u16(&mut self, v: u16) {
+        self.i16(v as i16);
+    }
+
+    pub fn chunk_pos(&mut self, p: [i32; 2]) {
+        self.i64((i64::from(p[0]) & 0xFFFF_FFFF) | (i64::from(p[1]) << 32));
+    }
+
+    pub fn section_pos(&mut self, p: [i32; 3]) {
+        self.i64(pack_section_pos(p));
+    }
+
+    pub fn long_array(&mut self, v: &[i64]) {
+        self.varint(v.len() as i32);
+        for x in v {
+            self.i64(*x);
+        }
     }
 
     pub fn raw(&mut self, bytes: &[u8]) {

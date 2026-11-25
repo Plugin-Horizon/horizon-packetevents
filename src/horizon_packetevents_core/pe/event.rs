@@ -6,7 +6,10 @@
 //! belongs to, the body, and the flags a listener sets (cancel, re-encode).
 
 use crate::horizon_packetevents_core::pe::codec::{Registry, Result};
-use crate::horizon_packetevents_core::pe::packet_type::{ConnectionState, PacketType};
+use crate::horizon_packetevents_core::pe::packet_type::{
+    ConfigurationClient, ConfigurationServer, ConnectionState, HandshakingClient, LoginClient, LoginServer, PacketType,
+    PlayClient, PlayServer, StatusClient, StatusServer,
+};
 use crate::horizon_packetevents_core::pe::wrapper::Wrapper;
 
 /// The order listeners run in, lowest first (packetevents' `PacketListenerPriority`). `Monitor`
@@ -162,6 +165,129 @@ impl PacketEvent {
     }
 }
 
+/// A packet the server is about to send to a player (packetevents' `PacketSendEvent`): a typed view
+/// of the [`PacketEvent`] a listener is called with, so a listener that handles both directions
+/// tells them apart by type. It derefs to the event: cancel, read and write work as on it.
+pub struct PacketSendEvent<'a>(&'a mut PacketEvent);
+
+impl<'a> PacketSendEvent<'a> {
+    /// A send view of `event`; the packet must be a clientbound one.
+    pub fn new(event: &'a mut PacketEvent) -> PacketSendEvent<'a> {
+        debug_assert!(event.is_server_side(), "a PacketSendEvent holds a clientbound packet");
+        PacketSendEvent(event)
+    }
+
+    /// The clientbound play packet type, when the packet is one.
+    pub fn play_packet(&self) -> Option<PlayServer> {
+        match self.0.packet_type() {
+            PacketType::PlayServer(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The clientbound configuration packet type, when the packet is one.
+    pub fn configuration_packet(&self) -> Option<ConfigurationServer> {
+        match self.0.packet_type() {
+            PacketType::ConfigurationServer(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The clientbound login packet type, when the packet is one.
+    pub fn login_packet(&self) -> Option<LoginServer> {
+        match self.0.packet_type() {
+            PacketType::LoginServer(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The clientbound status packet type, when the packet is one.
+    pub fn status_packet(&self) -> Option<StatusServer> {
+        match self.0.packet_type() {
+            PacketType::StatusServer(p) => Some(p),
+            _ => None,
+        }
+    }
+}
+
+impl std::ops::Deref for PacketSendEvent<'_> {
+    type Target = PacketEvent;
+    fn deref(&self) -> &PacketEvent {
+        self.0
+    }
+}
+
+impl std::ops::DerefMut for PacketSendEvent<'_> {
+    fn deref_mut(&mut self) -> &mut PacketEvent {
+        self.0
+    }
+}
+
+/// A packet a player sent to the server (packetevents' `PacketReceiveEvent`), as a typed view of
+/// the [`PacketEvent`]; see [`PacketSendEvent`].
+pub struct PacketReceiveEvent<'a>(&'a mut PacketEvent);
+
+impl<'a> PacketReceiveEvent<'a> {
+    /// A receive view of `event`; the packet must be a serverbound one.
+    pub fn new(event: &'a mut PacketEvent) -> PacketReceiveEvent<'a> {
+        debug_assert!(!event.is_server_side(), "a PacketReceiveEvent holds a serverbound packet");
+        PacketReceiveEvent(event)
+    }
+
+    /// The serverbound play packet type, when the packet is one.
+    pub fn play_packet(&self) -> Option<PlayClient> {
+        match self.0.packet_type() {
+            PacketType::PlayClient(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The serverbound configuration packet type, when the packet is one.
+    pub fn configuration_packet(&self) -> Option<ConfigurationClient> {
+        match self.0.packet_type() {
+            PacketType::ConfigurationClient(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The serverbound login packet type, when the packet is one.
+    pub fn login_packet(&self) -> Option<LoginClient> {
+        match self.0.packet_type() {
+            PacketType::LoginClient(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The serverbound status packet type, when the packet is one.
+    pub fn status_packet(&self) -> Option<StatusClient> {
+        match self.0.packet_type() {
+            PacketType::StatusClient(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// The serverbound handshake packet type, when the packet is one.
+    pub fn handshaking_packet(&self) -> Option<HandshakingClient> {
+        match self.0.packet_type() {
+            PacketType::HandshakingClient(p) => Some(p),
+            _ => None,
+        }
+    }
+}
+
+impl std::ops::Deref for PacketReceiveEvent<'_> {
+    type Target = PacketEvent;
+    fn deref(&self) -> &PacketEvent {
+        self.0
+    }
+}
+
+impl std::ops::DerefMut for PacketReceiveEvent<'_> {
+    fn deref_mut(&mut self) -> &mut PacketEvent {
+        self.0
+    }
+}
+
 /// A listener on packets. Both methods have an empty default, so a listener implements the side
 /// it needs. A listener is called for every packet, cancelled or not, and checks
 /// `is_cancelled` itself, as packetevents' listeners do.
@@ -176,6 +302,14 @@ pub trait PacketListener: Send + Sync {
 
     /// A packet the client sent to the server.
     fn on_packet_receive(&self, _event: &mut PacketEvent) {}
+
+    /// As `on_packet_send`, with the typed send event (packetevents' `onPacketSend(PacketSendEvent)`).
+    /// Runs right after `on_packet_send` for the same listener.
+    fn on_send(&self, _event: &mut PacketSendEvent<'_>) {}
+
+    /// As `on_packet_receive`, with the typed receive event (`onPacketReceive(PacketReceiveEvent)`).
+    /// Runs right after `on_packet_receive` for the same listener.
+    fn on_receive(&self, _event: &mut PacketReceiveEvent<'_>) {}
 
     /// A user connected (packetevents' `UserConnectEvent`; here at login, the host's first sight).
     fn on_user_connect(&self, _user: &User) {}

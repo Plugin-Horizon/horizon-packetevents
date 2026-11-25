@@ -7,7 +7,9 @@
 //! packet's outcome says whether it goes out unchanged, with changed bytes, or not at all.
 
 use crate::horizon_packetevents_core::pe::codec::Registry;
-use crate::horizon_packetevents_core::pe::event::{PacketEvent, PacketListener, Priority, User};
+use crate::horizon_packetevents_core::pe::event::{
+    PacketEvent, PacketListener, PacketReceiveEvent, PacketSendEvent, Priority, User,
+};
 use crate::horizon_packetevents_core::pe::packet_type::PacketType;
 use std::sync::{Arc, RwLock};
 
@@ -147,8 +149,10 @@ impl PacketEvents {
         for listener in &listeners {
             if send {
                 listener.on_packet_send(&mut event);
+                listener.on_send(&mut PacketSendEvent::new(&mut event));
             } else {
                 listener.on_packet_receive(&mut event);
+                listener.on_receive(&mut PacketReceiveEvent::new(&mut event));
             }
         }
         if event.is_cancelled() {

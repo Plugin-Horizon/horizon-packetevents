@@ -1541,3 +1541,102 @@ fn a_send_from_a_mod_is_marked_for_the_listeners() {
     api.dispatch_send_from(&user(), packet, &keep_alive_body(3), false);
     assert_eq!(*seen.lock().unwrap(), [false, true, false]);
 }
+
+// Send and receive events -----------------------------------------------------------------------
+
+struct SplitListener {
+    seen: Mutex<Vec<String>>,
+}
+
+impl PacketListener for SplitListener {
+    fn on_send(&self, event: &mut super::event::PacketSendEvent<'_>) {
+        self.seen.lock().unwrap().push(format!("send {:?}", event.play_packet()));
+        if event.play_packet() == Some(PlayServer::KEEP_ALIVE) {
+            event.set_cancelled(true);
+        }
+    }
+
+    fn on_receive(&self, event: &mut super::event::PacketReceiveEvent<'_>) {
+        self.seen.lock().unwrap().push(format!("receive {:?}", event.play_packet()));
+        assert_eq!(event.play_packet().map(|p| p.id()), Some(28));
+        assert!(event.configuration_packet().is_none());
+        event.set_body(vec![0; 8]);
+    }
+}
+
+#[test]
+fn typed_send_and_receive_events_reach_their_listener_methods() {
+    let pe = PacketEvents::new(Box::new(super::codec::BasicRegistry));
+    let l = Arc::new(SplitListener { seen: Mutex::new(Vec::new()) });
+    pe.add_listener(l.clone());
+    let out = pe.dispatch_send(&user(), PacketType::PlayServer(PlayServer::KEEP_ALIVE), &[0; 8]);
+    assert_eq!(out, Outcome::Cancelled);
+    let out = pe.dispatch_send(&user(), PacketType::PlayServer(PlayServer::BOSS_BAR), &[1]);
+    assert_eq!(out, Outcome::Unchanged);
+    let out = pe.dispatch_receive(&user(), PacketType::PlayClient(PlayClient::KEEP_ALIVE), &[1; 8]);
+    assert_eq!(out, Outcome::Changed(vec![0; 8]));
+    assert_eq!(
+        *l.seen.lock().unwrap(),
+        vec!["send Some(KEEP_ALIVE)", "send Some(BOSS_BAR)", "receive Some(KEEP_ALIVE)"]
+    );
+}
+
+// One packet of every state, written by hand ----------------------------------------------------
+
+fn body_round_trip<W: Wrapper + PartialEq + std::fmt::Debug>(body: &[u8]) {
+    let w = W::from_body(body, &super::codec::BasicRegistry).unwrap();
+    assert_eq!(w.to_body(), body, "{:?}", W::TYPE);
+}
+
+#[test]
+fn a_hand_built_packet_of_every_state_round_trips() {
+    use super::wrapper::{configuration_client as cc, configuration_server as cs, handshaking_client as hc};
+    use super::wrapper::{login_client as lc, login_server as ls, play_client as pc, play_server as ps};
+    use super::wrapper::{status_client as sc, status_server as ss};
+    // play, clientbound: a time update (world age, no clocks)
+    let mut w = Writer::new();
+    w.i64(100);
+    w.varint(0);
+    body_round_trip::<ps::TimeUpdate>(&w.data);
+    // play, serverbound: a chat acknowledgement
+    let mut w = Writer::new();
+    w.varint(5);
+    body_round_trip::<pc::ChatAck>(&w.data);
+    // configuration, clientbound: the enabled feature flags
+    let mut w = Writer::new();
+    w.varint(2);
+    w.identifier("minecraft:vanilla");
+    w.identifier("minecraft:bundle");
+    body_round_trip::<cs::UpdateEnabledFeatures>(&w.data);
+    // configuration, serverbound: the client's known packs
+    let mut w = Writer::new();
+    w.varint(1);
+    w.string("minecraft");
+    w.string("core");
+    w.string("26.3");
+    body_round_trip::<cc::SelectKnownPacks>(&w.data);
+    // login, clientbound: compression threshold
+    let mut w = Writer::new();
+    w.varint(256);
+    body_round_trip::<ls::LoginCompression>(&w.data);
+    // login, serverbound: the start of a login (name and uuid)
+    let mut w = Writer::new();
+    w.string("player");
+    w.uuid(7);
+    body_round_trip::<lc::Hello>(&w.data);
+    // status, clientbound: the pong
+    let mut w = Writer::new();
+    w.i64(1234);
+    body_round_trip::<ss::Pong>(&w.data);
+    // status, serverbound: the ping
+    let mut w = Writer::new();
+    w.i64(1234);
+    body_round_trip::<sc::Ping>(&w.data);
+    // handshake: protocol, address, port, intent
+    let mut w = Writer::new();
+    w.varint(777);
+    w.string("localhost");
+    w.u16(25565);
+    w.varint(2);
+    body_round_trip::<hc::Handshake>(&w.data);
+}
