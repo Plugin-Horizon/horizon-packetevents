@@ -11,6 +11,16 @@ A packet API for [Horizon](https://github.com/arismoko/horizon) native mods, aft
 cancellation, typed wrappers and sending a packet to a player, for Minecraft 26.3. Other native mods
 depend on it instead of hooking raw bytes.
 
+## Disconnect traces
+
+The mod keeps the last 128 play packet types per logged-in client and appends the trace to
+`plugins/PacketEvents/crash-traces.jsonl` when that client disconnects. Each record contains a
+temporary session number, the client's protocol number, packet direction, packet type, and Unix
+milliseconds, plus the Minecraft login name to identify the affected player. Packet bodies, UUIDs,
+addresses, and chat are never written. This
+captures client crashes that reach the server as a disconnect; a server process crash cannot run
+the disconnect hook and therefore does not produce a final trace.
+
 Derived from packetevents (GPL-3.0-or-later). The licence of this mod is therefore GPL-3.0-or-later (see LICENSE);
 the copyright holders are in NOTICE.
 
