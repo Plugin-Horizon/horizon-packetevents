@@ -1,6 +1,6 @@
 id = "packetevents"
 name = "PacketEvents"
-version = "1.1.0"
+version = "1.1.1"
 description = "Packet API for native mods after packetevents: packet types, listeners with priorities, cancellation, typed wrappers."
 authors = ["LionSpacer"]
 api = "0.2"
