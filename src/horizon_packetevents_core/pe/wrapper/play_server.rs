@@ -913,6 +913,8 @@ pub struct EntityPositionSync {
     pub path: PositionPath,
     pub yaw: f32,
     pub pitch: f32,
+    /// 26.4 sends the head yaw too.
+    pub head_yaw: f32,
     pub on_ground: bool,
 }
 impl EntityPositionSync {
@@ -923,6 +925,7 @@ impl EntityPositionSync {
             path: PositionPath::read(r, reg)?,
             yaw: r.f32()?,
             pitch: r.f32()?,
+            head_yaw: r.f32()?,
             on_ground: r.bool()?,
         })
     }
@@ -932,6 +935,7 @@ impl EntityPositionSync {
         (&self.path).write(w);
         w.f32(*(&self.yaw));
         w.f32(*(&self.pitch));
+        w.f32(*(&self.head_yaw));
         w.bool(*(&self.on_ground));
     }
     #[cfg(test)]
@@ -941,6 +945,7 @@ impl EntityPositionSync {
             path: PositionPath::sample(),
             yaw: 1.5,
             pitch: 1.5,
+            head_yaw: 1.5,
             on_ground: true,
         }
     }

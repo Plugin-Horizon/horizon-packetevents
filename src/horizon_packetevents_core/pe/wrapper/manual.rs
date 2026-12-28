@@ -25,7 +25,8 @@ fn varint_len(v: i32) -> usize {
 #[derive(Clone, Debug, PartialEq)]
 pub enum PositionPath {
     Linear([f64; 3]),
-    Stepped(Vec<([f64; 3], i32)>),
+    /// The steps and 26.4's `startImmediately` (true cancels the interpolation under way).
+    Stepped(Vec<([f64; 3], i32)>, bool),
 }
 
 impl PositionPath {
@@ -37,7 +38,7 @@ impl PositionPath {
                 for _ in 0..n {
                     steps.push(([r.f64()?, r.f64()?, r.f64()?], r.varint()?));
                 }
-                PositionPath::Stepped(steps)
+                PositionPath::Stepped(steps, r.bool()?)
             }
             _ => PositionPath::Linear([r.f64()?, r.f64()?, r.f64()?]),
         })
@@ -49,20 +50,21 @@ impl PositionPath {
                 w.varint(0);
                 p.iter().for_each(|c| w.f64(*c));
             }
-            PositionPath::Stepped(steps) => {
+            PositionPath::Stepped(steps, start_immediately) => {
                 w.varint(1);
                 w.varint(steps.len() as i32);
                 for (p, t) in steps {
                     p.iter().for_each(|c| w.f64(*c));
                     w.varint(*t);
                 }
+                w.bool(*start_immediately);
             }
         }
     }
 
     #[cfg(test)]
     pub fn sample() -> Self {
-        PositionPath::Stepped(vec![([1.0, 2.0, 3.0], 4), ([5.0, 6.0, 7.0], 8)])
+        PositionPath::Stepped(vec![([1.0, 2.0, 3.0], 4), ([5.0, 6.0, 7.0], 8)], true)
     }
 }
 
@@ -613,70 +615,80 @@ pub struct RecipeBookEntry {
 
 // ---------------------------------------------------------------- command tree
 
-/// The `minecraft:command_argument_type` registry of 26.3 in id order.
+/// The `minecraft:command_argument_type` registry of 26.4.1 in id order (`SerializableArgumentTypes.bootstrap`).
 pub const ARGUMENT_TYPES: &[&str] = &[
-    "brigadier:bool",
-    "brigadier:float",
-    "brigadier:double",
-    "brigadier:integer",
-    "brigadier:long",
-    "brigadier:string",
-    "minecraft:entity",
-    "minecraft:game_profile",
+    "minecraft:angle",
     "minecraft:block_pos",
-    "minecraft:column_pos",
-    "minecraft:vec3",
-    "minecraft:vec2",
-    "minecraft:block_state",
     "minecraft:block_predicate",
-    "minecraft:item_stack",
-    "minecraft:item_predicate",
-    "minecraft:team_color",
-    "minecraft:hex_color",
+    "minecraft:block_state",
+    "minecraft:bool",
+    "minecraft:column_pos",
     "minecraft:component",
-    "minecraft:style",
+    "minecraft:context_float_provider",
+    "minecraft:context_int_provider",
+    "minecraft:dialog",
+    "minecraft:dimension",
+    "minecraft:double",
+    "minecraft:entity",
+    "minecraft:entity_anchor",
+    "minecraft:feature",
+    "minecraft:float",
+    "minecraft:float_range",
+    "minecraft:function",
+    "minecraft:game_profile",
+    "minecraft:gamemode",
+    "minecraft:greedy_string",
+    "minecraft:heightmap",
+    "minecraft:hex_color",
+    "minecraft:int_range",
+    "minecraft:integer",
+    "minecraft:item_predicate",
+    "minecraft:item_slot",
+    "minecraft:item_slots",
+    "minecraft:item_stack",
+    "minecraft:long",
+    "minecraft:loot_modifier",
+    "minecraft:loot_predicate",
+    "minecraft:loot_table",
     "minecraft:message",
     "minecraft:nbt_compound_tag",
-    "minecraft:nbt_tag",
     "minecraft:nbt_path",
+    "minecraft:nbt_tag",
     "minecraft:objective",
     "minecraft:objective_criteria",
     "minecraft:operation",
     "minecraft:particle",
-    "minecraft:angle",
+    "minecraft:pattern",
+    "minecraft:quoted_string",
+    "minecraft:resource",
+    "minecraft:resource_location",
+    "minecraft:resource_or_tag",
+    "minecraft:resource_selector",
     "minecraft:rotation",
-    "minecraft:scoreboard_slot",
     "minecraft:score_holder",
+    "minecraft:scoreboard_slot",
+    "minecraft:slot_source",
+    "minecraft:style",
+    "minecraft:swing_animation",
     "minecraft:swizzle",
     "minecraft:team",
-    "minecraft:item_slot",
-    "minecraft:item_slots",
-    "minecraft:resource_location",
-    "minecraft:function",
-    "minecraft:entity_anchor",
-    "minecraft:int_range",
-    "minecraft:float_range",
-    "minecraft:dimension",
-    "minecraft:gamemode",
-    "minecraft:time",
-    "minecraft:resource_or_tag",
-    "minecraft:resource_or_tag_key",
-    "minecraft:resource",
-    "minecraft:resource_key",
-    "minecraft:resource_selector",
+    "minecraft:team_color",
     "minecraft:template_mirror",
     "minecraft:template_rotation",
-    "minecraft:heightmap",
-    "minecraft:loot_table",
-    "minecraft:loot_predicate",
-    "minecraft:loot_modifier",
-    "minecraft:context_float_provider",
-    "minecraft:context_int_provider",
-    "minecraft:slot_source",
-    "minecraft:dialog",
-    "minecraft:feature",
-    "minecraft:swing_animation",
+    "minecraft:time",
     "minecraft:uuid",
+    "minecraft:vec2",
+    "minecraft:vec3",
+    "minecraft:word",
+];
+
+/// The `minecraft:command_suggestion_type` registry of 26.4.1 in id order.
+pub const SUGGESTION_TYPES: &[&str] = &[
+    "minecraft:ask_server",
+    "minecraft:available_sounds",
+    "minecraft:summonable_entities",
+    "minecraft:post_effects",
+    "minecraft:literal",
 ];
 
 /// One node of the command tree: a root, a literal or an argument.
@@ -691,11 +703,11 @@ pub struct CommandNode {
     pub name: String,
     /// Argument parser registry id and its property bytes (see `ARGUMENT_TYPES`).
     pub parser: Option<(i32, Vec<u8>)>,
-    /// Custom suggestion provider (`minecraft:ask_server`).
+    /// Custom suggestion provider: its type name (`minecraft:ask_server`); for `minecraft:literal` the strings follow, each after a NUL.
     pub suggestions: Option<String>,
 }
 
-/// Skips the parser properties of the argument type `id`.
+/// Skips the parser properties of the argument type `id` (26.4.1: `SerializableArgument.Type.streamCodec`).
 fn skip_argument_properties(r: &mut Reader, id: i32) -> Result<()> {
     let name = usize::try_from(id)
         .ok()
@@ -712,23 +724,41 @@ fn skip_argument_properties(r: &mut Reader, id: i32) -> Result<()> {
         Ok(())
     };
     match *name {
-        "brigadier:integer" | "brigadier:float" => ranged(r, 4)?,
-        "brigadier:long" | "brigadier:double" => ranged(r, 8)?,
-        "brigadier:string" => {
-            r.varint()?;
-        }
+        "minecraft:integer" | "minecraft:float" | "minecraft:time" => ranged(r, 4)?,
+        "minecraft:long" | "minecraft:double" => ranged(r, 8)?,
         "minecraft:entity" | "minecraft:score_holder" => {
             r.u8()?;
         }
-        "minecraft:time" => r.skip(4)?,
-        "minecraft:resource" | "minecraft:resource_key" | "minecraft:resource_or_tag" | "minecraft:resource_or_tag_key"
-        | "minecraft:resource_selector" => {
+        "minecraft:vec2" | "minecraft:vec3" => {
+            r.bool()?;
+        }
+        // The registry the resource names.
+        "minecraft:resource" | "minecraft:resource_or_tag" | "minecraft:resource_selector" => {
             r.string(32767)?;
+        }
+        // The pattern, then an optional trusted text component.
+        "minecraft:pattern" => {
+            r.string(32767)?;
+            if r.bool()? {
+                r.nbt_raw()?;
+            }
+        }
+        // A `minecraft:context_key_set` registry id.
+        "minecraft:context_float_provider"
+        | "minecraft:context_int_provider"
+        | "minecraft:loot_modifier"
+        | "minecraft:loot_predicate"
+        | "minecraft:loot_table"
+        | "minecraft:slot_source" => {
+            r.varint()?;
         }
         _ => {}
     }
     Ok(())
 }
+
+/// Separates `minecraft:literal`'s strings from its name in a node's `suggestions`.
+const LITERAL_SEP: char = '\u{0}';
 
 impl CommandNode {
     #[cfg(test)]
@@ -743,7 +773,7 @@ impl CommandNode {
                 children: vec![],
                 redirect: None,
                 name: "count".to_string(),
-                parser: Some((3, vec![1, 0, 0, 0, 1])),
+                parser: Some((24, vec![1, 0, 0, 0, 1])), // minecraft:integer in 26.4.1
                 suggestions: Some("minecraft:ask_server".to_string()),
             },
         ]
@@ -812,7 +842,21 @@ impl Wrapper for DeclareCommands {
                 let props = r.peek_back(end - start);
                 parser = Some((id, props.to_vec()));
                 if flags & 16 != 0 {
-                    suggestions = Some(r.string(32767)?);
+                    // 26.4: a `command_suggestion_type` id, and for `literal` its strings.
+                    let kind = r.varint()?;
+                    let name = usize::try_from(kind)
+                        .ok()
+                        .and_then(|i| SUGGESTION_TYPES.get(i))
+                        .ok_or_else(|| Error::new(format!("unknown command suggestion type {kind}")))?;
+                    let mut text = (*name).to_owned();
+                    if *name == "minecraft:literal" {
+                        let n = r.count(r.remaining())?;
+                        for _ in 0..n {
+                            text.push(LITERAL_SEP);
+                            text.push_str(&r.string(32767)?);
+                        }
+                    }
+                    suggestions = Some(text);
                 }
             }
             nodes.push(CommandNode { kind, executable: flags & 4 != 0, restricted: flags & 32 != 0, children, redirect, name, parser, suggestions });
@@ -846,11 +890,18 @@ impl Wrapper for DeclareCommands {
                 w.string(&n.name);
             }
             if n.kind == 2 {
-                let (id, props) = n.parser.clone().unwrap_or((5, Vec::new()));
+                let (id, props) = n.parser.clone().unwrap_or((ARGUMENT_TYPES.iter().position(|t| *t == "minecraft:word").unwrap_or(0) as i32, Vec::new()));
                 w.varint(id);
                 w.raw(&props);
                 if let Some(s) = &n.suggestions {
-                    w.string(s);
+                    let mut parts = s.split(LITERAL_SEP);
+                    let name = parts.next().unwrap_or_default();
+                    w.varint(SUGGESTION_TYPES.iter().position(|t| *t == name).unwrap_or(0) as i32);
+                    if name == "minecraft:literal" {
+                        let values: Vec<&str> = parts.collect();
+                        w.varint(values.len() as i32);
+                        values.iter().for_each(|v| w.string(v));
+                    }
                 }
             }
         }

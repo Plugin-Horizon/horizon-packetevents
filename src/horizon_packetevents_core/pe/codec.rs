@@ -44,13 +44,15 @@ pub trait Registry: Send + Sync {
         let head = r.position();
         match id {
             // Particles whose payload is one block state (a VarInt).
-            1 | 2 | 36 | 121 | 125 => {
+            // 26.4.1 numbers: block, block_marker, falling_dust, dust_pillar, block_crumble.
+            1 | 2 | 37 | 121 | 125 => {
                 let mut state = Reader::new(&data[head..]);
                 state.varint()?;
                 Ok(head + state.position())
             }
             // Particles whose payload is one ARGB colour (an int).
-            28 | 46 | 52 => {
+            // entity_effect, tinted_leaves, flash.
+            28 | 47 | 53 => {
                 r.skip(4)?;
                 Ok(r.position())
             }
