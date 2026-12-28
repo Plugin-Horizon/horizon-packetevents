@@ -2,13 +2,13 @@
 
 ## Port status
 
-Compared with packetevents 2.x: the packet source, receive, send-to-player, user events and settings are wired on the combined SDK (no feature flags); a typed wrapper exists for every packet of 26.3 (generated from the engine's packet definitions with `tools/gen_wrappers.py`, plus hand-written ones in `manual.rs`); legacy pre-1.19.3 wrappers are not provided. Send and receive events are typed (`PacketSendEvent`, `PacketReceiveEvent`).
+Compared with packetevents 2.x: the packet source, receive, send-to-player, user events and settings are wired on the combined SDK (no feature flags); a typed wrapper exists for every packet of 26.4.1 (generated from the engine's packet definitions with `tools/gen_wrappers.py`, plus hand-written ones in `manual.rs`); legacy pre-1.19.3 wrappers are not provided. Send and receive events are typed (`PacketSendEvent`, `PacketReceiveEvent`).
 
 > **Unofficial Rust port of packetevents for the Horizon server (https://github.com/arismoko/horizon). Not affiliated with or endorsed by the packetevents authors.**
 
 A packet API for [Horizon](https://github.com/arismoko/horizon) native mods, after
 [packetevents](https://github.com/retrooper/packetevents): packet types, listeners with priorities,
-cancellation, typed wrappers and sending a packet to a player, for Minecraft 26.3. Other native mods
+cancellation, typed wrappers and sending a packet to a player, for Minecraft 26.4.1. Other native mods
 depend on it instead of hooking raw bytes.
 
 ## Disconnect traces

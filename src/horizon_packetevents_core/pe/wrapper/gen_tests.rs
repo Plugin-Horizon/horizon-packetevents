@@ -12,6 +12,7 @@ fn round_trip<W: Wrapper + Clone + PartialEq + std::fmt::Debug>(sample: W) {
 #[test]
 fn every_generated_wrapper_round_trips_a_populated_sample() {
     round_trip(play_server::Bundle::sample());
+    round_trip(play_server::AddEntityMotion::sample());
     round_trip(play_server::EntityAnimation::sample());
     round_trip(play_server::Statistics::sample());
     round_trip(play_server::AcknowledgeBlockChanges::sample());
@@ -203,11 +204,13 @@ fn every_generated_wrapper_round_trips_a_populated_sample() {
     round_trip(login_server::LoginCompression::sample());
     round_trip(login_server::CustomQuery::sample());
     round_trip(login_server::CookieRequest::sample());
+    round_trip(login_server::ApplyOptions::sample());
     round_trip(login_client::Hello::sample());
     round_trip(login_client::Key::sample());
     round_trip(login_client::CustomQueryAnswer::sample());
     round_trip(login_client::LoginAcknowledged::sample());
     round_trip(login_client::CookieResponse::sample());
+    round_trip(login_client::OptionsApplied::sample());
     round_trip(status_server::Response::sample());
     round_trip(status_server::Pong::sample());
     round_trip(status_client::Request::sample());
@@ -217,5 +220,5 @@ fn every_generated_wrapper_round_trips_a_populated_sample() {
 
 #[test]
 fn generated_wrapper_count() {
-    assert_eq!(202, 202);
+    assert_eq!(205, 205);
 }

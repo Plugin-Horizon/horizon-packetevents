@@ -1112,6 +1112,7 @@ pub enum LoginServer {
     LOGIN_COMPRESSION = 3,
     CUSTOM_QUERY = 4,
     COOKIE_REQUEST = 5,
+    APPLY_OPTIONS = 6,
 }
 
 impl LoginServer {
@@ -1123,6 +1124,7 @@ impl LoginServer {
         LoginServer::LOGIN_COMPRESSION,
         LoginServer::CUSTOM_QUERY,
         LoginServer::COOKIE_REQUEST,
+        LoginServer::APPLY_OPTIONS,
     ];
 
     /// The packet with this id, if the protocol has one.
@@ -1134,6 +1136,7 @@ impl LoginServer {
             3 => Some(LoginServer::LOGIN_COMPRESSION),
             4 => Some(LoginServer::CUSTOM_QUERY),
             5 => Some(LoginServer::COOKIE_REQUEST),
+            6 => Some(LoginServer::APPLY_OPTIONS),
             _ => None,
         }
     }
@@ -1152,6 +1155,7 @@ impl LoginServer {
             LoginServer::LOGIN_COMPRESSION => "login_compression",
             LoginServer::CUSTOM_QUERY => "custom_query",
             LoginServer::COOKIE_REQUEST => "cookie_request",
+            LoginServer::APPLY_OPTIONS => "apply_options",
         }
     }
 }
@@ -1163,6 +1167,7 @@ pub enum LoginClient {
     CUSTOM_QUERY_ANSWER = 2,
     LOGIN_ACKNOWLEDGED = 3,
     COOKIE_RESPONSE = 4,
+    OPTIONS_APPLIED = 5,
 }
 
 impl LoginClient {
@@ -1173,6 +1178,7 @@ impl LoginClient {
         LoginClient::CUSTOM_QUERY_ANSWER,
         LoginClient::LOGIN_ACKNOWLEDGED,
         LoginClient::COOKIE_RESPONSE,
+        LoginClient::OPTIONS_APPLIED,
     ];
 
     /// The packet with this id, if the protocol has one.
@@ -1183,6 +1189,7 @@ impl LoginClient {
             2 => Some(LoginClient::CUSTOM_QUERY_ANSWER),
             3 => Some(LoginClient::LOGIN_ACKNOWLEDGED),
             4 => Some(LoginClient::COOKIE_RESPONSE),
+            5 => Some(LoginClient::OPTIONS_APPLIED),
             _ => None,
         }
     }
@@ -1200,6 +1207,7 @@ impl LoginClient {
             LoginClient::CUSTOM_QUERY_ANSWER => "custom_query_answer",
             LoginClient::LOGIN_ACKNOWLEDGED => "login_acknowledged",
             LoginClient::COOKIE_RESPONSE => "cookie_response",
+            LoginClient::OPTIONS_APPLIED => "options_applied",
         }
     }
 }
