@@ -162,3 +162,101 @@ pub(crate) fn read_particle(r: &mut Reader, reg: &dyn Registry) -> Result<RawPar
     let n = reg.particle_len(r.peek())?;
     Ok(RawParticle(r.bytes(n)?.to_vec()))
 }
+
+
+/// The `minecraft:game_rule` registry in id order (26.4.1): `ServerboundSetGameRulePacket` names a rule by its id.
+pub const GAME_RULES: [&str; 59] = [
+    "minecraft:advance_time",
+    "minecraft:advance_weather",
+    "minecraft:allow_entering_nether_using_portals",
+    "minecraft:block_drops",
+    "minecraft:block_explosion_drop_decay",
+    "minecraft:command_blocks_work",
+    "minecraft:command_block_output",
+    "minecraft:drowning_damage",
+    "minecraft:elytra_movement_check",
+    "minecraft:ender_pearls_vanish_on_death",
+    "minecraft:entity_drops",
+    "minecraft:fall_damage",
+    "minecraft:fire_damage",
+    "minecraft:fire_spread_radius_around_player",
+    "minecraft:forgive_dead_players",
+    "minecraft:freeze_damage",
+    "minecraft:global_sound_events",
+    "minecraft:immediate_respawn",
+    "minecraft:keep_inventory",
+    "minecraft:lava_source_conversion",
+    "minecraft:limited_crafting",
+    "minecraft:locator_bar",
+    "minecraft:log_admin_commands",
+    "minecraft:max_block_modifications",
+    "minecraft:max_command_forks",
+    "minecraft:max_command_sequence_length",
+    "minecraft:max_entity_cramming",
+    "minecraft:max_minecart_speed",
+    "minecraft:max_snow_accumulation_height",
+    "minecraft:mob_drops",
+    "minecraft:mob_explosion_drop_decay",
+    "minecraft:mob_griefing",
+    "minecraft:natural_health_regeneration",
+    "minecraft:player_movement_check",
+    "minecraft:players_nether_portal_creative_delay",
+    "minecraft:players_nether_portal_default_delay",
+    "minecraft:players_sleeping_percentage",
+    "minecraft:projectiles_can_break_blocks",
+    "minecraft:pvp",
+    "minecraft:raids",
+    "minecraft:random_tick_speed",
+    "minecraft:reduced_debug_info",
+    "minecraft:respawn_radius",
+    "minecraft:send_command_feedback",
+    "minecraft:show_advancement_messages",
+    "minecraft:show_death_messages",
+    "minecraft:spawner_blocks_work",
+    "minecraft:spawn_mobs",
+    "minecraft:spawn_monsters",
+    "minecraft:spawn_patrols",
+    "minecraft:spawn_phantoms",
+    "minecraft:spawn_wandering_traders",
+    "minecraft:spawn_wardens",
+    "minecraft:spectators_generate_chunks",
+    "minecraft:spread_vines",
+    "minecraft:tnt_explodes",
+    "minecraft:tnt_explosion_drop_decay",
+    "minecraft:universal_anger",
+    "minecraft:water_source_conversion",
+];
+
+/// A game rule by its registry id; the id one past the registry is followed by the rule's identifier.
+pub(crate) fn read_game_rule_id(r: &mut Reader) -> Result<String> {
+    let id = r.varint()?;
+    match usize::try_from(id) {
+        Ok(i) if i < GAME_RULES.len() => Ok(GAME_RULES[i].to_owned()),
+        Ok(i) if i == GAME_RULES.len() => r.identifier(),
+        _ => Err(Error::new(format!("game rule id {id}"))),
+    }
+}
+
+pub(crate) fn write_game_rule_id(w: &mut Writer, name: &str) {
+    let full = if name.contains(':') { name.to_owned() } else { format!("minecraft:{name}") };
+    match GAME_RULES.iter().position(|n| *n == full) {
+        Some(i) => w.varint(i as i32),
+        None => {
+            w.varint(GAME_RULES.len() as i32);
+            w.identifier(&full);
+        }
+    }
+}
+
+/// `ByteBufCodecs.map(STRING_UTF8, STRING_UTF8)`: a count, then each key and value.
+pub(crate) fn read_properties(r: &mut Reader) -> Result<Vec<(String, String)>> {
+    read_list(r, 1 << 16, |r| Ok((r.string(32767)?, r.string(32767)?)))
+}
+
+pub(crate) fn write_properties(w: &mut Writer, v: &[(String, String)]) {
+    w.varint(v.len() as i32);
+    for (k, val) in v {
+        w.string(k);
+        w.string(val);
+    }
+}

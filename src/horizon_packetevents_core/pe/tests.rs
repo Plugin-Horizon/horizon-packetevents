@@ -395,16 +395,16 @@ fn fixed_entity_serializers_are_measured() {
 // Packet tables --------------------------------------------------------------------------------
 
 #[test]
-fn packet_ids_match_the_26_3_protocol() {
-    assert_eq!(PlayServer::CHAT_MESSAGE.id(), 66);
-    assert_eq!(PlayServer::SYSTEM_CHAT_MESSAGE.id(), 124);
-    assert_eq!(PlayServer::KEEP_ALIVE.id(), 45);
-    assert_eq!(PlayServer::SET_SLOT.id(), 20);
-    assert_eq!(PlayServer::WINDOW_ITEMS.id(), 18);
+fn packet_ids_match_the_26_4_1_protocol() {
+    assert_eq!(PlayServer::CHAT_MESSAGE.id(), 67);
+    assert_eq!(PlayServer::SYSTEM_CHAT_MESSAGE.id(), 125);
+    assert_eq!(PlayServer::KEEP_ALIVE.id(), 46);
+    assert_eq!(PlayServer::SET_SLOT.id(), 21);
+    assert_eq!(PlayServer::WINDOW_ITEMS.id(), 19);
     assert_eq!(PlayServer::SPAWN_ENTITY.id(), 1);
-    assert_eq!(PlayServer::ENTITY_TELEPORT.id(), 128);
-    assert_eq!(PlayServer::BOSS_BAR.id(), 9);
-    assert_eq!(PlayServer::PLAYER_INFO_UPDATE.id(), 71);
+    assert_eq!(PlayServer::ENTITY_TELEPORT.id(), 129);
+    assert_eq!(PlayServer::BOSS_BAR.id(), 10);
+    assert_eq!(PlayServer::PLAYER_INFO_UPDATE.id(), 72);
     assert_eq!(PlayClient::PLAYER_BLOCK_PLACEMENT.id(), 66);
     assert_eq!(PlayClient::INTERACT_ENTITY.id(), 26);
     assert_eq!(PlayClient::KEEP_ALIVE.id(), 28);
@@ -420,9 +420,9 @@ fn every_table_entry_round_trips_its_id_and_name() {
     for p in PlayClient::ALL {
         assert_eq!(PlayClient::from_id(p.id()), Some(*p));
     }
-    assert_eq!(PlayServer::ALL.len(), 144);
+    assert_eq!(PlayServer::ALL.len(), 145);
     assert_eq!(PlayClient::ALL.len(), 69);
-    assert_eq!(PlayServer::from_id(144), None);
+    assert_eq!(PlayServer::from_id(145), None);
     assert_eq!(PlayServer::from_id(-1), None);
 }
 
@@ -450,7 +450,7 @@ fn login_and_configuration_tables_match_horizon() {
 #[test]
 fn packet_type_lookup_uses_state_and_side() {
     assert_eq!(
-        PacketType::lookup(ConnectionState::Play, true, 66),
+        PacketType::lookup(ConnectionState::Play, true, 67),
         Some(PacketType::PlayServer(PlayServer::CHAT_MESSAGE))
     );
     assert_eq!(
@@ -1479,8 +1479,9 @@ fn raw_particle_and_entity_helpers_read_their_ids() {
 fn entity_movement_wrappers_round_trip() {
     round_trip(DestroyEntities { entity_ids: vec![1, 300, 70000] });
     round_trip(EntityHeadLook { entity_id: 5, head_yaw: -64 });
-    round_trip(EntityRelativeMove { entity_id: 5, delta: [4096, -1, 7], on_ground: true });
-    round_trip(EntityRelativeMoveAndRotation { entity_id: 5, delta: [1, 2, 3], yaw: 9, pitch: -9, on_ground: false });
+    round_trip(EntityRelativeMove { entity_id: 5, delta: [4096, -1, 7], stepped: None, on_ground: true });
+    round_trip(EntityRelativeMove { entity_id: 5, delta: [0; 3], stepped: Some((vec![([1, 2, 3], 4), ([5, 6, 7], 8)], true)), on_ground: false });
+    round_trip(EntityRelativeMoveAndRotation { entity_id: 5, delta: [1, 2, 3], stepped: None, yaw: 9, pitch: -9, on_ground: false });
     round_trip(EntityRotation { entity_id: 5, yaw: 1, pitch: 2, on_ground: true });
     round_trip(EntityEquipment { entity_id: 3, slots: vec![(0, RawItem::empty()), (5, RawItem::empty())] });
 }

@@ -1286,11 +1286,52 @@ impl Wrapper for EntityHeadLook {
     }
 }
 
-/// An entity moved a little (`MoveEntityPos`; `WrapperPlayServerEntityRelativeMove`). Deltas are 1/4096 block.
+/// A move's steps (`VecDelta.Stepped`, 26.3+): per step its ticks and delta, after 26.4's `startImmediately`.
+pub type MoveSteps = (Vec<([i16; 3], i32)>, bool);
+
+/// The properties VarInt and the delta of `MoveEntity.Pos` / `PosRot` (26.4.1): the on-ground bit, the number of
+/// steps shifted up one; no steps means one linear delta, else `startImmediately` and the steps.
+fn read_move(r: &mut Reader) -> Result<([i16; 3], Option<MoveSteps>, bool)> {
+    let properties = r.varint()? as u32;
+    let on_ground = properties & 1 != 0;
+    let steps = (properties >> 1) as usize;
+    if steps == 0 {
+        return Ok(([r.i16()?, r.i16()?, r.i16()?], None, on_ground));
+    }
+    if steps > r.remaining() / 7 {
+        return Err(crate::horizon_packetevents_core::pe::codec::Error::new("move with too many steps"));
+    }
+    let start_immediately = r.bool()?;
+    let mut list = Vec::with_capacity(steps);
+    for _ in 0..steps {
+        let ticks = r.varint()?;
+        list.push(([r.i16()?, r.i16()?, r.i16()?], ticks));
+    }
+    Ok(([0; 3], Some((list, start_immediately)), on_ground))
+}
+
+fn write_move(w: &mut Writer, delta: [i16; 3], stepped: &Option<MoveSteps>, on_ground: bool) {
+    let steps = stepped.as_ref().map_or(0, |s| s.0.len());
+    w.varint(i32::from(on_ground) | (steps as i32) << 1);
+    match stepped {
+        Some((list, start_immediately)) if !list.is_empty() => {
+            w.bool(*start_immediately);
+            for (d, ticks) in list {
+                w.varint(*ticks);
+                d.iter().for_each(|v| w.i16(*v));
+            }
+        }
+        _ => delta.iter().for_each(|v| w.i16(*v)),
+    }
+}
+
+/// An entity moved a little (`MoveEntityPos`; `WrapperPlayServerEntityRelativeMove`). Deltas are 1/4096 block;
+/// `stepped` holds the timed steps of a longer move (then `delta` is zero).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntityRelativeMove {
     pub entity_id: i32,
     pub delta: [i16; 3],
+    pub stepped: Option<MoveSteps>,
     pub on_ground: bool,
 }
 
@@ -1298,19 +1339,14 @@ impl Wrapper for EntityRelativeMove {
     const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_RELATIVE_MOVE);
 
     fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
-        Ok(EntityRelativeMove {
-            entity_id: r.varint()?,
-            delta: [r.i16()?, r.i16()?, r.i16()?],
-            on_ground: r.bool()?,
-        })
+        let entity_id = r.varint()?;
+        let (delta, stepped, on_ground) = read_move(r)?;
+        Ok(EntityRelativeMove { entity_id, delta, stepped, on_ground })
     }
 
     fn write_fields(&self, w: &mut Writer) {
         w.varint(self.entity_id);
-        for d in self.delta {
-            w.i16(d);
-        }
-        w.bool(self.on_ground);
+        write_move(w, self.delta, &self.stepped, self.on_ground);
     }
 }
 
@@ -1319,6 +1355,7 @@ impl Wrapper for EntityRelativeMove {
 pub struct EntityRelativeMoveAndRotation {
     pub entity_id: i32,
     pub delta: [i16; 3],
+    pub stepped: Option<MoveSteps>,
     pub yaw: i8,
     pub pitch: i8,
     pub on_ground: bool,
@@ -1328,27 +1365,20 @@ impl Wrapper for EntityRelativeMoveAndRotation {
     const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_RELATIVE_MOVE_AND_ROTATION);
 
     fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
-        Ok(EntityRelativeMoveAndRotation {
-            entity_id: r.varint()?,
-            delta: [r.i16()?, r.i16()?, r.i16()?],
-            yaw: r.i8()?,
-            pitch: r.i8()?,
-            on_ground: r.bool()?,
-        })
+        let entity_id = r.varint()?;
+        let (delta, stepped, on_ground) = read_move(r)?;
+        Ok(EntityRelativeMoveAndRotation { entity_id, delta, stepped, yaw: r.i8()?, pitch: r.i8()?, on_ground })
     }
 
     fn write_fields(&self, w: &mut Writer) {
         w.varint(self.entity_id);
-        for d in self.delta {
-            w.i16(d);
-        }
+        write_move(w, self.delta, &self.stepped, self.on_ground);
         w.i8(self.yaw);
         w.i8(self.pitch);
-        w.bool(self.on_ground);
     }
 }
 
-/// Turned (`MoveEntityRot`; `WrapperPlayServerEntityRotation`).
+/// Turned (`MoveEntityRot`; `WrapperPlayServerEntityRotation`): the engine writes the on-ground flag first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntityRotation {
     pub entity_id: i32,
@@ -1361,19 +1391,16 @@ impl Wrapper for EntityRotation {
     const TYPE: PacketType = PacketType::PlayServer(PlayServer::ENTITY_ROTATION);
 
     fn read_fields(r: &mut Reader, _reg: &dyn Registry) -> Result<Self> {
-        Ok(EntityRotation {
-            entity_id: r.varint()?,
-            yaw: r.i8()?,
-            pitch: r.i8()?,
-            on_ground: r.bool()?,
-        })
+        let entity_id = r.varint()?;
+        let on_ground = r.bool()?;
+        Ok(EntityRotation { entity_id, yaw: r.i8()?, pitch: r.i8()?, on_ground })
     }
 
     fn write_fields(&self, w: &mut Writer) {
         w.varint(self.entity_id);
+        w.bool(self.on_ground);
         w.i8(self.yaw);
         w.i8(self.pitch);
-        w.bool(self.on_ground);
     }
 }
 
